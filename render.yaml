@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: company-swarm-office
+    runtime: node
+    plan: free
+    startCommand: node server/office-server.mjs
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

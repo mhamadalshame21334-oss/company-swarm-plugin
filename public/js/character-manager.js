@@ -158,8 +158,9 @@ export class CharacterManager {
 
   async spawnActor(ag) {
     let gltf;
-    try { gltf = await this.loadModel(ag.model || '/assets/models/specialist.glb'); }
-    catch { gltf = await this.loadModel('/assets/models/frontend-dev.glb'); }
+    const modelUrl = String(ag.model || './assets/models/specialist.glb').replace(/^\//, './');
+    try { gltf = await this.loadModel(modelUrl); }
+    catch { gltf = await this.loadModel('./assets/models/frontend-dev.glb'); }
 
     const modelRoot = SkeletonUtils.clone(gltf.scene);
     modelRoot.traverse((obj) => {

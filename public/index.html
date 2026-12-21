@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Company Studio Campus — Ghibli 3D Multi-Agent Village</title>
   <meta name="description" content="Studio Ghibli cel-shaded 3D multi-company campus for Antigravity /company swarms with hire/fire agents, third-party partner buildings, live usage tracking, and 1-on-1 desk chat." />
-  <link rel="icon" type="image/png" href="/assets/logo.png" />
-  <link rel="preload" as="image" href="/assets/portraits/agency-creative.png" />
-  <link rel="preload" as="image" href="/assets/portraits/specialist.png" />
-  <link rel="preload" as="image" href="/assets/portraits/overflow-dev.png" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" type="image/png" href="./assets/logo.png" />
+  <link rel="preload" as="image" href="./assets/portraits/agency-creative.png" />
+  <link rel="preload" as="image" href="./assets/portraits/specialist.png" />
+  <link rel="preload" as="image" href="./assets/portraits/overflow-dev.png" />
+  <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
     {
       "imports": {
-        "three": "/vendor/three.module.js",
-        "three/addons/": "/vendor/"
+        "three": "./vendor/three.module.js",
+        "three/addons/": "./vendor/"
       }
     }
   </script>
@@ -26,7 +26,7 @@
   <!-- Single-Row Parchment Top Command Bar -->
   <header id="hud-top" class="hud-surface">
     <div class="brand-cluster">
-      <img src="/assets/logo.png" alt="Village Logo" class="brand-logo" />
+      <img src="./assets/logo.png" alt="Village Logo" class="brand-logo" />
       <div class="brand-text">
         <div class="brand-row">
           <h1 id="project-name">Studio Campus</h1>
@@ -87,7 +87,7 @@
   <!-- Right Slide-In Agent Workstation, Usage & 1-on-1 Chat Drawer -->
   <aside id="agent-drawer" class="hud-surface closed" aria-label="Agent workstation">
     <div class="drawer-head">
-      <img id="drawer-portrait" src="/assets/portraits/pm.png" alt="Portrait" class="drawer-portrait" />
+      <img id="drawer-portrait" src="./assets/portraits/pm.png" alt="Portrait" class="drawer-portrait" />
       <div class="drawer-id">
         <div class="drawer-name-row">
           <h2 id="drawer-name">Elena</h2>
@@ -243,7 +243,7 @@
         <label>Company Purpose Template
           <select id="bldg-template"></select>
         </label>
-        <img id="bldg-preview" class="bldg-preview-img" src="/assets/reference/02_seaside_bakery_cafe.jpg" alt="Architectural reference preview" />
+        <img id="bldg-preview" class="bldg-preview-img" src="./assets/reference/02_seaside_bakery_cafe.jpg" alt="Architectural reference preview" />
         <label>Building / Company Name
           <input id="bldg-name" type="text" placeholder="e.g. Aegis Security Audit Firm" required maxlength="48" />
         </label>
@@ -294,11 +294,11 @@
 
   <!-- Loading Overlay -->
   <div id="loading-overlay">
-    <img src="/assets/logo.png" alt="Loading" class="loading-logo" />
+    <img src="./assets/logo.png" alt="Loading" class="loading-logo" />
     <div class="loading-title">Opening the Studio Village…</div>
     <div class="loading-sub">Loading cel-shaded characters, cobblestone plaza &amp; partner studios</div>
   </div>
 
-  <script type="module" src="/js/app.js"></script>
+  <script type="module" src="./js/app.js"></script>
 </body>
 </html>

@@ -467,8 +467,8 @@ export function buildOfficeScene(scene) {
         sp.userData = { offset: s * 0.4, baseX: ox - 7.9, baseZ: oz + 3.0 };
         g.add(sp); steamParticles.push(sp);
       }
-      spawnCompanion(g, '/assets/models/companion-cat.glb', ox - 4.7, 0.21, oz + 4.2, -0.5, 1.05);
-      spawnCompanion(g, '/assets/models/companion-owl.glb', ox + 6.4, 2.66, backZ + 1.2, 0.3, 1.0);
+      spawnCompanion(g, './assets/models/companion-cat.glb', ox - 4.7, 0.21, oz + 4.2, -0.5, 1.05);
+      spawnCompanion(g, './assets/models/companion-owl.glb', ox + 6.4, 2.66, backZ + 1.2, 0.3, 1.0);
 
     } else if (arch === 'bakery_cafe') {
       // 02: Wood-fired terracotta brick oven + glowing hearth + chimney + pastry case + Calico Cat!
@@ -492,7 +492,7 @@ export function buildOfficeScene(scene) {
       glassTop.position.set(ox + 3.2, 1.25, oz + 3.8); g.add(glassTop);
       const rug = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.04, 2.6), toon({ map: rugTex }));
       rug.position.set(ox, 0.19, oz + 4.3); g.add(rug);
-      spawnCompanion(g, '/assets/models/companion-cat.glb', ox - 1.6, 0.21, oz + 4.5, 0.4, 1.05);
+      spawnCompanion(g, './assets/models/companion-cat.glb', ox - 1.6, 0.21, oz + 4.5, 0.4, 1.05);
 
     } else if (arch === 'observatory') {
       // 05: Curved observatory platform + gleaming brass telescope + perched Owl!
@@ -506,7 +506,7 @@ export function buildOfficeScene(scene) {
       fireMats.push(fm);
       const ember = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.12), fm);
       ember.position.set(ox + 5.8, 0.62, backZ + 1.85); g.add(ember);
-      spawnCompanion(g, '/assets/models/companion-owl.glb', ox + 2.0, 2.81, backZ + 2.4, -0.4, 1.15);
+      spawnCompanion(g, './assets/models/companion-owl.glb', ox + 2.0, 2.81, backZ + 2.4, -0.4, 1.15);
 
     } else if (arch === 'greenhouse') {
       // 03: Glass conservatory roof arches + tiered terracotta plants!
@@ -517,7 +517,7 @@ export function buildOfficeScene(scene) {
       addPottedPlant(g, ox - 5.2, oz + 3.6, 1.35);
       addPottedPlant(g, ox, oz + 4.4, 1.25);
       addPottedPlant(g, ox + 5.0, oz + 3.6, 1.3);
-      spawnCompanion(g, '/assets/models/companion-cat.glb', ox - 3.6, 0.21, oz + 4.2, -0.2, 1.0);
+      spawnCompanion(g, './assets/models/companion-cat.glb', ox - 3.6, 0.21, oz + 4.2, -0.2, 1.0);
 
     } else if (arch === 'train_station') {
       // 04: Timber railway awning, station clock, emerald steam engine motif!
@@ -527,14 +527,14 @@ export function buildOfficeScene(scene) {
       clockFace.position.set(ox, 2.95, backZ + 0.35); clockFace.rotation.x = Math.PI / 2; g.add(clockFace);
       const loco = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 2.6, 14), leafMatA);
       loco.position.set(ox + 5.5, 1.05, backZ + 1.4); loco.rotation.z = Math.PI / 2; g.add(loco);
-      spawnCompanion(g, '/assets/models/companion-cat.glb', ox - 2.0, 0.21, oz + 4.4, 0.6, 1.0);
+      spawnCompanion(g, './assets/models/companion-cat.glb', ox - 2.0, 0.21, oz + 4.4, 0.6, 1.0);
     } else {
       // 08: Studio Cottage gallery pinboard + rug + flower box + cat
       const pin = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.4, 0.08), toon({ map: pinTex }));
       pin.position.set(ox, 2.15, backZ + 0.22); g.add(pin);
       const rug = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.04, 2.8), toon({ map: rugTex }));
       rug.position.set(ox, 0.19, oz + 4.3); g.add(rug);
-      spawnCompanion(g, '/assets/models/companion-cat.glb', ox + 2.4, 0.21, oz + 4.2, -0.8, 1.0);
+      spawnCompanion(g, './assets/models/companion-cat.glb', ox + 2.4, 0.21, oz + 4.2, -0.8, 1.0);
     }
 
     for (const ag of agents) {

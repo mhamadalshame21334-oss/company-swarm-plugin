@@ -3,6 +3,10 @@ import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { OfficeAudioEngine } from './audio-engine.js';
 import { CharacterManager } from './character-manager.js';
 import { CAMERA_PRESETS, buildOfficeScene } from './scene-builder.js';
+import { createStaticCampusSim } from './static-campus-sim.js';
+
+const relUrl = (u) => String(u || '').replace(/^\//, './');
+let staticSim = null;
 
 const audio = new OfficeAudioEngine();
 const els = {
@@ -112,6 +116,10 @@ function flyCameraTo(pos, target, duration = 0.72) {
 }
 
 function sendRpc(rpc, payload = {}, fallbackHttp = null) {
+  if (staticSim) {
+    staticSim.handleRpc(rpc, payload);
+    return Promise.resolve({ via: 'static' });
+  }
   if (wsSocket && wsSocket.readyState === WebSocket.OPEN) {
     wsSocket.send(JSON.stringify({ rpc, reqId: ++rpcSeq, ...payload }));
     return Promise.resolve({ via: 'ws' });
@@ -188,7 +196,7 @@ function renderRoster() {
       const u = ag.usage || {};
       const unread = ag.unreadCount > 0 && ag.id !== selectedAgentId ? `<span class="unread-badge">${ag.unreadCount}</span>` : '';
       card.innerHTML = `
-        <img class="roster-avatar" src="${ag.portrait}" alt="${esc(ag.name)}" />
+        <img class="roster-avatar" src="${relUrl(ag.portrait)}" alt="${esc(ag.name)}" />
         <div class="roster-info">
           <div class="roster-top">
             <span class="roster-name">${esc(ag.name)}</span>
@@ -229,7 +237,7 @@ function renderSelectedDrawer() {
   const co = snapshot.companies?.[ag.companyId];
   const u = ag.usage || {};
   els.drawer.classList.remove('closed');
-  els.drawerPortrait.src = ag.portrait;
+  els.drawerPortrait.src = relUrl(ag.portrait);
   els.drawerName.textContent = ag.name;
   els.drawerStatus.textContent = ag.status.replace('_', ' ');
   els.drawerStatus.className = `status-badge ${ag.status}`;
@@ -268,7 +276,7 @@ function renderKanbanModal() {
     const items = stories.filter((s) => s.status === c.k);
     return `<div class="kanban-col"><div class="kanban-col-head"><span>${c.l}</span><span>${items.length}</span></div>${items.map((st) => {
       const owner = snapshot.agents?.[st.owner];
-      return `<div class="k-card"><strong>${esc(st.id)}</strong> ${esc(st.title)}<div class="k-owner">${owner ? `<img src="${owner.portrait}" alt="${esc(owner.name)}" />` : ''}<span>${owner ? esc(owner.name) : esc(st.owner)}</span></div></div>`;
+      return `<div class="k-card"><strong>${esc(st.id)}</strong> ${esc(st.title)}<div class="k-owner">${owner ? `<img src="${relUrl(owner.portrait)}" alt="${esc(owner.name)}" />` : ''}<span>${owner ? esc(owner.name) : esc(st.owner)}</span></div></div>`;
     }).join('')}</div>`;
   }).join('');
 }
@@ -279,17 +287,21 @@ function populateModals() {
   els.hirePreset.innerHTML = Object.entries(snapshot.rolePresets || {}).map(([k, p]) => `<option value="${esc(k)}">${esc(p.label)}</option>`).join('');
   els.bldgTemplate.innerHTML = Object.entries(snapshot.companyTemplates || {}).filter(([k]) => k !== 'product_hq').map(([k, t]) => `<option value="${esc(k)}">${esc(t.label)}</option>`).join('');
   const tpl = snapshot?.companyTemplates?.[els.bldgTemplate.value];
-  if (tpl?.referenceArt && els.bldgPreview) els.bldgPreview.src = tpl.referenceArt;
+  if (tpl?.referenceArt && els.bldgPreview) els.bldgPreview.src = relUrl(tpl.referenceArt);
 }
 
 async function openUsageModal() {
   els.usageModal.classList.remove('hidden');
   let report;
-  try {
-    const res = await fetch('/api/usage');
-    report = await res.json();
-  } catch {
-    return;
+  if (staticSim) {
+    report = staticSim.getUsageReport();
+  } else {
+    try {
+      const res = await fetch('./api/usage');
+      report = await res.json();
+    } catch {
+      return;
+    }
   }
   const t = report.totals || {};
   els.usageKpis.innerHTML = `
@@ -452,7 +464,7 @@ els.bldgTemplate.addEventListener('change', () => {
   if (tpl) {
     document.getElementById('bldg-purpose').value = tpl.defaultPurpose;
     els.bldgColor.value = tpl.palette.accent;
-    if (tpl.referenceArt && els.bldgPreview) els.bldgPreview.src = tpl.referenceArt;
+    if (tpl.referenceArt && els.bldgPreview) els.bldgPreview.src = relUrl(tpl.referenceArt);
   }
 });
 
@@ -579,12 +591,26 @@ function animate() {
 
 async function boot() {
   try {
-    chars.loadModel('/assets/models/agency-creative.glb').catch(() => {});
-    chars.loadModel('/assets/models/specialist.glb').catch(() => {});
-    chars.loadModel('/assets/models/overflow-dev.glb').catch(() => {});
-    const initial = await (await fetch('/api/state')).json();
-    applySnapshot(initial);
-    connectWebSocket();
+    chars.loadModel('./assets/models/agency-creative.glb').catch(() => {});
+    chars.loadModel('./assets/models/specialist.glb').catch(() => {});
+    chars.loadModel('./assets/models/overflow-dev.glb').catch(() => {});
+    let initial = null;
+    try {
+      const res = await fetch('./api/state', { cache: 'no-store' });
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        initial = await res.json();
+      }
+    } catch {}
+    if (initial) {
+      applySnapshot(initial);
+      connectWebSocket();
+    } else {
+      staticSim = createStaticCampusSim(handleEvent);
+      applySnapshot(staticSim.getSnapshot());
+      els.wsIndicator.className = 'ws-dot online';
+      els.wsIndicator.title = 'Interactive Browser Sandbox (GitHub Pages)';
+    }
   } catch (err) {
     console.error('[company-office] Boot failed:', err);
   } finally {
