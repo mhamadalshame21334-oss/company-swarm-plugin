@@ -1,0 +1,533 @@
+{
+  "pm": {
+    "display_name": "Elena",
+    "title": "Product Manager",
+    "skin": [
+      232,
+      188,
+      152
+    ],
+    "hair": [
+      72,
+      46,
+      32
+    ],
+    "primary": [
+      217,
+      138,
+      43
+    ],
+    "secondary": [
+      244,
+      236,
+      218
+    ],
+    "pants": [
+      49,
+      55,
+      68
+    ],
+    "shoes": [
+      42,
+      34,
+      30
+    ],
+    "accent": [
+      56,
+      189,
+      248
+    ],
+    "dark_trim": [
+      32,
+      38,
+      48
+    ],
+    "prop_light": [
+      224,
+      242,
+      254
+    ],
+    "eyes": [
+      38,
+      44,
+      58
+    ],
+    "glasses": false,
+    "visor": false,
+    "style": "blazer",
+    "source": "ubuntu_curated",
+    "uv_atlas": "public/assets/textures/pm_uv.png"
+  },
+  "po": {
+    "display_name": "Maya",
+    "title": "Product Owner",
+    "skin": [
+      198,
+      146,
+      108
+    ],
+    "hair": [
+      128,
+      56,
+      36
+    ],
+    "primary": [
+      28,
+      138,
+      96
+    ],
+    "secondary": [
+      241,
+      245,
+      240
+    ],
+    "pants": [
+      56,
+      62,
+      72
+    ],
+    "shoes": [
+      78,
+      52,
+      38
+    ],
+    "accent": [
+      245,
+      190,
+      72
+    ],
+    "dark_trim": [
+      22,
+      82,
+      58
+    ],
+    "prop_light": [
+      182,
+      140,
+      92
+    ],
+    "eyes": [
+      32,
+      38,
+      46
+    ],
+    "glasses": false,
+    "visor": false,
+    "style": "cardigan",
+    "source": "ubuntu_curated",
+    "uv_atlas": "public/assets/textures/po_uv.png"
+  },
+  "architect": {
+    "display_name": "Marcus",
+    "title": "Tech Lead / Architect",
+    "skin": [
+      222,
+      178,
+      146
+    ],
+    "hair": [
+      66,
+      70,
+      78
+    ],
+    "primary": [
+      52,
+      58,
+      68
+    ],
+    "secondary": [
+      84,
+      92,
+      106
+    ],
+    "pants": [
+      38,
+      42,
+      52
+    ],
+    "shoes": [
+      30,
+      32,
+      38
+    ],
+    "accent": [
+      34,
+      211,
+      238
+    ],
+    "dark_trim": [
+      198,
+      158,
+      82
+    ],
+    "prop_light": [
+      186,
+      230,
+      253
+    ],
+    "eyes": [
+      26,
+      40,
+      56
+    ],
+    "glasses": true,
+    "visor": false,
+    "style": "turtleneck",
+    "source": "ubuntu_curated",
+    "uv_atlas": "public/assets/textures/architect_uv.png"
+  },
+  "designer": {
+    "display_name": "Sora",
+    "title": "UI/UX Designer",
+    "skin": [
+      238,
+      198,
+      170
+    ],
+    "hair": [
+      34,
+      32,
+      42
+    ],
+    "primary": [
+      214,
+      92,
+      74
+    ],
+    "secondary": [
+      46,
+      44,
+      54
+    ],
+    "pants": [
+      62,
+      68,
+      82
+    ],
+    "shoes": [
+      232,
+      224,
+      212
+    ],
+    "accent": [
+      250,
+      204,
+      108
+    ],
+    "dark_trim": [
+      48,
+      44,
+      52
+    ],
+    "prop_light": [
+      216,
+      222,
+      232
+    ],
+    "eyes": [
+      42,
+      36,
+      48
+    ],
+    "glasses": false,
+    "visor": false,
+    "style": "jacket",
+    "source": "ubuntu_curated",
+    "uv_atlas": "public/assets/textures/designer_uv.png"
+  },
+  "frontend-dev": {
+    "display_name": "Leo",
+    "title": "Frontend Developer",
+    "skin": [
+      216,
+      168,
+      130
+    ],
+    "hair": [
+      58,
+      38,
+      28
+    ],
+    "primary": [
+      20,
+      148,
+      158
+    ],
+    "secondary": [
+      34,
+      42,
+      54
+    ],
+    "pants": [
+      48,
+      58,
+      78
+    ],
+    "shoes": [
+      228,
+      232,
+      236
+    ],
+    "accent": [
+      94,
+      234,
+      212
+    ],
+    "dark_trim": [
+      36,
+      42,
+      48
+    ],
+    "prop_light": [
+      56,
+      189,
+      248
+    ],
+    "eyes": [
+      30,
+      36,
+      44
+    ],
+    "glasses": false,
+    "visor": false,
+    "style": "hoodie",
+    "source": "ubuntu_curated",
+    "uv_atlas": "public/assets/textures/frontend-dev_uv.png"
+  },
+  "backend-dev": {
+    "display_name": "Devon",
+    "title": "Backend Developer",
+    "skin": [
+      168,
+      118,
+      86
+    ],
+    "hair": [
+      34,
+      26,
+      22
+    ],
+    "primary": [
+      58,
+      92,
+      136
+    ],
+    "secondary": [
+      212,
+      222,
+      236
+    ],
+    "pants": [
+      46,
+      48,
+      58
+    ],
+    "shoes": [
+      54,
+      40,
+      32
+    ],
+    "accent": [
+      245,
+      158,
+      66
+    ],
+    "dark_trim": [
+      32,
+      46,
+      68
+    ],
+    "prop_light": [
+      238,
+      228,
+      214
+    ],
+    "eyes": [
+      26,
+      28,
+      34
+    ],
+    "glasses": false,
+    "visor": false,
+    "style": "shirt",
+    "source": "ubuntu_curated",
+    "uv_atlas": "public/assets/textures/backend-dev_uv.png"
+  },
+  "worker": {
+    "display_name": "Sam",
+    "title": "General Worker",
+    "skin": [
+      226,
+      180,
+      142
+    ],
+    "hair": [
+      96,
+      64,
+      38
+    ],
+    "primary": [
+      138,
+      140,
+      64
+    ],
+    "secondary": [
+      52,
+      56,
+      62
+    ],
+    "pants": [
+      78,
+      70,
+      58
+    ],
+    "shoes": [
+      62,
+      48,
+      34
+    ],
+    "accent": [
+      218,
+      168,
+      68
+    ],
+    "dark_trim": [
+      66,
+      62,
+      40
+    ],
+    "prop_light": [
+      196,
+      198,
+      202
+    ],
+    "eyes": [
+      34,
+      40,
+      44
+    ],
+    "glasses": false,
+    "visor": false,
+    "style": "vest",
+    "source": "ubuntu_curated",
+    "uv_atlas": "public/assets/textures/worker_uv.png"
+  },
+  "qa-verifier": {
+    "display_name": "Nora",
+    "title": "QA Verifier",
+    "skin": [
+      210,
+      164,
+      132
+    ],
+    "hair": [
+      40,
+      36,
+      44
+    ],
+    "primary": [
+      112,
+      128,
+      146
+    ],
+    "secondary": [
+      236,
+      242,
+      246
+    ],
+    "pants": [
+      42,
+      48,
+      58
+    ],
+    "shoes": [
+      36,
+      42,
+      52
+    ],
+    "accent": [
+      34,
+      197,
+      94
+    ],
+    "dark_trim": [
+      245,
+      168,
+      48
+    ],
+    "prop_light": [
+      134,
+      239,
+      172
+    ],
+    "eyes": [
+      28,
+      38,
+      44
+    ],
+    "glasses": false,
+    "visor": true,
+    "style": "labcoat",
+    "source": "ubuntu_curated",
+    "uv_atlas": "public/assets/textures/qa-verifier_uv.png"
+  },
+  "overflow-dev": {
+    "display_name": "Bot-Dev",
+    "title": "Elastic Swarm Developer",
+    "skin": [
+      224,
+      186,
+      156
+    ],
+    "hair": [
+      48,
+      56,
+      72
+    ],
+    "primary": [
+      42,
+      132,
+      198
+    ],
+    "secondary": [
+      232,
+      244,
+      252
+    ],
+    "pants": [
+      44,
+      52,
+      68
+    ],
+    "shoes": [
+      216,
+      228,
+      238
+    ],
+    "accent": [
+      125,
+      211,
+      252
+    ],
+    "dark_trim": [
+      28,
+      44,
+      62
+    ],
+    "prop_light": [
+      186,
+      230,
+      253
+    ],
+    "eyes": [
+      24,
+      38,
+      56
+    ],
+    "glasses": false,
+    "visor": false,
+    "style": "hoodie",
+    "source": "ubuntu_curated",
+    "uv_atlas": "public/assets/textures/overflow-dev_uv.png"
+  }
+}

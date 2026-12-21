@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Company 3D Swarm Office — Live HD-2D Pixel HQ</title>
+  <meta name="description" content="Interactive HD-2D 3D pixel-art office for Antigravity /company multi-agent swarms with live monitors, War Room Kanban, and 1-on-1 agent chat." />
+  <link rel="icon" type="image/png" href="/assets/logo.png" />
+  <link rel="preload" as="image" href="/assets/portraits/overflow-dev.png" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three.module.js",
+        "three/addons/": "/vendor/"
+      }
+    }
+  </script>
+</head>
+<body data-lighting="day">
+  <div id="canvas-container" aria-label="Interactive 3D pixel-art company office"></div>
+  <div id="nameplate-layer" aria-hidden="true"></div>
+
+  <!-- Top Command Bar -->
+  <header id="hud-top" class="hud-surface">
+    <div class="brand-cluster">
+      <img src="/assets/logo.png" alt="Company Logo" class="brand-logo pixel-art" />
+      <div class="brand-text">
+        <div class="brand-row">
+          <h1 id="project-name">Company 3D HQ</h1>
+          <span id="mode-pill" class="mode-pill demo">● DEMO</span>
+        </div>
+        <div id="project-phase" class="phase-line">Wave 2: Parallel Department Execution</div>
+      </div>
+    </div>
+
+    <div class="metrics-strip">
+      <div class="metric" title="Agents actively editing, thinking, or handing off">
+        <span class="dot working"></span>
+        <span id="stat-working">5</span>
+        <span class="lbl">Active</span>
+      </div>
+      <div class="metric" title="Agents collaborating inside the Glass War Room">
+        <span class="dot war_room"></span>
+        <span id="stat-warroom">2</span>
+        <span class="lbl">War</span>
+      </div>
+      <div class="metric" title="Idle agents relaxing in Espresso Lounge at zero token cost">
+        <span class="dot waiting"></span>
+        <span id="stat-lounge">0</span>
+        <span class="lbl">Idle</span>
+      </div>
+      <div class="metric" title="Completed sprint stories">
+        <span class="dot done"></span>
+        <span id="stat-stories">2/8</span>
+        <span class="lbl">Done</span>
+      </div>
+    </div>
+
+    <div class="controls-cluster">
+      <nav class="room-pills" aria-label="Camera room presets">
+        <button class="pill active" data-cam="overview">All</button>
+        <button class="pill" data-cam="war_room">War Room</button>
+        <button class="pill" data-cam="strategy">Strategy</button>
+        <button class="pill" data-cam="design">Design</button>
+        <button class="pill" data-cam="engineering">Eng</button>
+        <button class="pill" data-cam="qa">QA</button>
+        <button class="pill" data-cam="lounge">Lounge</button>
+      </nav>
+
+      <div class="action-group">
+        <select id="lighting-select" aria-label="Office lighting mood" title="Lighting Mood">
+          <option value="day">☀ Day</option>
+          <option value="golden">🌇 Golden</option>
+          <option value="night">🌙 Night</option>
+        </select>
+        <button id="btn-audio" class="icon-btn" title="Toggle ambient office sound effects" aria-pressed="false">🔇</button>
+        <button id="btn-plan" class="hud-btn secondary" title="Open War Room Kanban whiteboard">📋 Plan</button>
+        <button id="btn-sprint" class="hud-btn primary" title="Run animated multi-wave company sprint">▶ Sprint</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Left Collapsible Org & Swarm Roster -->
+  <aside id="roster-panel" class="hud-surface">
+    <div class="panel-header">
+      <span>COMPANY ROSTER</span>
+      <button id="btn-toggle-roster" class="tiny-btn" title="Collapse roster">⟨</button>
+    </div>
+    <div id="roster-list" class="roster-scroll"></div>
+  </aside>
+  <button id="roster-reopen" class="hud-surface reopen-btn hidden" title="Show Company Roster">👥 Roster</button>
+
+  <!-- Bottom Live Swarm Board Ticker -->
+  <footer id="board-ticker" class="hud-surface">
+    <div class="ticker-head">
+      <span class="ticker-tag">/swarm</span>
+      <span id="ticker-latest" class="ticker-text">Connecting to live office stream…</span>
+    </div>
+    <div class="ticker-actions">
+      <span id="ws-indicator" class="ws-dot" title="WebSocket live telemetry status"></span>
+      <button id="btn-board-expand" class="tiny-btn">Feed ▴</button>
+    </div>
+    <div id="board-drawer" class="board-drawer hidden"></div>
+  </footer>
+
+  <!-- Right Slide-In Agent Workstation & 1-on-1 Private Chat Drawer -->
+  <aside id="agent-drawer" class="hud-surface closed" aria-label="Selected agent workstation">
+    <div class="drawer-head">
+      <img id="drawer-portrait" src="/assets/portraits/pm.png" alt="Agent portrait" class="drawer-portrait pixel-art" />
+      <div class="drawer-id">
+        <div class="drawer-name-row">
+          <h2 id="drawer-name">Elena</h2>
+          <span id="drawer-status-badge" class="status-badge working">working</span>
+        </div>
+        <div id="drawer-role" class="drawer-role">Product Manager • Leadership</div>
+        <div class="drawer-meta-row">
+          <span id="drawer-zone" class="meta-chip">War Room</span>
+          <span id="drawer-model" class="meta-chip">Gemini 4 Neon</span>
+          <span id="drawer-steps" class="meta-chip">3 steps</span>
+        </div>
+      </div>
+      <button id="btn-close-drawer" class="icon-btn" title="Close drawer & zoom back">✕</button>
+    </div>
+
+    <div id="drawer-speech" class="speech-bubble">
+      “Right now I'm refining the Q4 launch scope.”
+    </div>
+
+    <div class="drawer-tabs" role="tablist">
+      <button class="tab-btn active" data-tab="screen" role="tab">Live Screen</button>
+      <button class="tab-btn" data-tab="chat" role="tab">1-on-1 Chat</button>
+      <button class="tab-btn" data-tab="tasks" role="tab">Tasks &amp; Actions</button>
+    </div>
+
+    <!-- Tab 1: Live Virtual Monitor -->
+    <section id="tab-screen" class="tab-pane active">
+      <div class="screen-chrome">
+        <div class="screen-dots"><span></span><span></span><span></span></div>
+        <span id="screen-title" class="screen-filename">docs/product-roadmap.md</span>
+        <span id="screen-type-badge" class="type-badge">PRD</span>
+      </div>
+      <pre id="screen-content" class="virtual-monitor"></pre>
+      <div class="screen-footer">
+        <span id="screen-file-label" class="muted mono">Active file</span>
+        <button id="btn-copy-mention" class="tiny-btn">Copy @mention</button>
+      </div>
+    </section>
+
+    <!-- Tab 2: 1-on-1 Private Desk Chat -->
+    <section id="tab-chat" class="tab-pane">
+      <div class="quick-prompts">
+        <button class="chip" data-q="What are you working on right now?">What are you doing?</button>
+        <button class="chip" data-q="Do you have any blockers?">Any blockers?</button>
+        <button class="chip" data-q="Show me your latest screen diff">Latest diff</button>
+        <button class="chip" data-q="Check your acceptance criteria">Criteria</button>
+      </div>
+      <div id="chat-messages" class="chat-scroll"></div>
+      <form id="chat-form" class="chat-composer">
+        <label class="directive-toggle" title="Always queue this message into the real Antigravity swarm worker's MCP inbox">
+          <input type="checkbox" id="chk-directive" />
+          <span>Send as Live Swarm Task (routes to real agent inbox)</span>
+        </label>
+        <div class="composer-row">
+          <input id="chat-input" type="text" placeholder="Talk 1-on-1 to this agent…" autocomplete="off" />
+          <button type="submit" id="btn-chat-send" class="hud-btn primary">Send</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Tab 3: Tasks, Timeline & Physical Controls -->
+    <section id="tab-tasks" class="tab-pane">
+      <div class="section-label">PHYSICAL OFFICE CONTROLS</div>
+      <div class="control-grid">
+        <button class="ctrl-btn" data-agent-action="war_room">🧑‍💼 Call to War Room</button>
+        <button class="ctrl-btn" data-agent-action="desk">💻 Back to Desk</button>
+        <button class="ctrl-btn" data-agent-action="lounge">☕ Espresso Lounge</button>
+        <button class="ctrl-btn" data-agent-action="handoff">🤝 Walk to Lead</button>
+      </div>
+
+      <div class="section-label">ASSIGNED STORIES &amp; CRITERIA</div>
+      <div id="drawer-stories" class="story-list"></div>
+
+      <div class="section-label">RECENT TELEMETRY TIMELINE</div>
+      <div id="drawer-events" class="event-timeline"></div>
+    </section>
+  </aside>
+
+  <!-- War Room Kanban & /plan Modal -->
+  <div id="plan-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="plan-modal-title">
+    <div class="modal-card hud-surface">
+      <div class="modal-head">
+        <div>
+          <h2 id="plan-modal-title">Glass War Room — Live Sprint Whiteboard</h2>
+          <p id="plan-modal-mission" class="muted"></p>
+        </div>
+        <button id="btn-close-modal" class="icon-btn" title="Close">✕</button>
+      </div>
+      <div id="kanban-grid" class="kanban-grid"></div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay">
+    <img src="/assets/logo.png" alt="Loading" class="loading-logo pixel-art" />
+    <div class="loading-title">Booting 3D Pixel-Art HQ…</div>
+    <div id="loading-sub" class="loading-sub">Loading Ubuntu Blender character rigs &amp; live telemetry</div>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

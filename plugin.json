@@ -1,0 +1,37 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "company",
+  "displayName": "Company 3D Swarm Office",
+  "version": "1.0.0",
+  "description": "Interactive HD-2D 3D Pixel-Art Office environment and multi-agent /swarm orchestrator callable via /company. Watch PM, PO, Architect, Designer, Developers, Worker, and QA collaborate, code on live 3D monitors, and chat 1-on-1.",
+  "logo": "assets/logo.png",
+  "category": "Developer Tools",
+  "keywords": [
+    "company",
+    "swarm",
+    "3d-office",
+    "pixel-art",
+    "multi-agent",
+    "planning",
+    "mcp"
+  ],
+  "author": {
+    "name": "mhamadalshame21334-oss",
+    "url": "https://github.com/mhamadalshame21334-oss"
+  },
+  "homepage": "https://github.com/mhamadalshame21334-oss/company-swarm-plugin",
+  "repository": "https://github.com/mhamadalshame21334-oss/company-swarm-plugin",
+  "license": "MIT",
+  "skills": [
+    "./skills"
+  ],
+  "rules": [
+    "./rules"
+  ],
+  "mcpServers": "./mcp_config.json",
+  "suggestedPrompts": [
+    "/company Build a full-stack web app with PM, PO, Architect, Designer, Developers, and QA",
+    "/company Plan our next sprint on the 3D War Room whiteboard",
+    "Open the 3D Company Office and tell me what every agent is working on"
+  ]
+}
