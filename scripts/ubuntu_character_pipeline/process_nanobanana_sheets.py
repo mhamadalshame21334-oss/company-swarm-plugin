@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """
-Ubuntu Python 3.12 + Pillow HD-2D Pixel-Art Processor for Company 3D Swarm Office.
+Ubuntu Python 3.12 + Pillow Studio Ghibli Cel-Shaded Art Processor.
 
 Stages:
-  --uv         Extracts color palettes (from assets/nanobanana/<role>.png if present,
-               otherwise curated HD-2D palettes) and paints crisp 256x256 pixel-art
-               UV texture atlases into public/assets/textures/<role>_uv.png.
-  --portraits  Builds crisp 256x256 quantized pixel-art HUD portraits into
-               public/assets/portraits/<role>.png and assets/logo.png using
-               assets/nanobanana/<role>.png first, falling back to Blender Cycles
-               studio renders (assets/nanobanana/rendered_<role>.png).
+  --uv         Generates 512x512 painterly hand-drawn Studio Ghibli UV texture atlases
+               into public/assets/textures/<role>_uv.png for all 11 character roles.
+               Samples assets/nanobanana/<role>.png when provided.
+  --portraits  Composites crisp illustrated 256x256 bust portraits with warm parchment
+               vignette wash & sepia ink border into public/assets/portraits/<role>.png
+               and assets/logo.png.
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Tuple
 
-from PIL import Image, ImageDraw, ImageEnhance, ImageOps
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent.parent
@@ -36,16 +35,16 @@ DEFAULT_ROLES: Dict[str, Dict] = {
     "pm": {
         "display_name": "Elena",
         "title": "Product Manager",
-        "skin": [232, 188, 152],
-        "hair": [72, 46, 32],
-        "primary": [217, 138, 43],     # Warm amber blazer
-        "secondary": [244, 236, 218],  # Cream shirt
-        "pants": [49, 55, 68],
-        "shoes": [42, 34, 30],
-        "accent": [56, 189, 248],      # Glowing roadmap tablet
-        "dark_trim": [32, 38, 48],
-        "prop_light": [224, 242, 254],
-        "eyes": [38, 44, 58],
+        "skin": [242, 206, 178],
+        "hair": [92, 58, 40],
+        "primary": [214, 142, 62],     # Warm ochre-amber linen blazer
+        "secondary": [248, 240, 224],  # Soft cream blouse
+        "pants": [78, 72, 68],
+        "shoes": [94, 62, 42],
+        "accent": [64, 152, 168],      # Brass/teal roadmap tablet
+        "dark_trim": [68, 46, 36],     # Sepia ink
+        "prop_light": [242, 236, 220],
+        "eyes": [52, 42, 38],
         "glasses": False,
         "visor": False,
         "style": "blazer",
@@ -53,16 +52,16 @@ DEFAULT_ROLES: Dict[str, Dict] = {
     "po": {
         "display_name": "Maya",
         "title": "Product Owner",
-        "skin": [198, 146, 108],
-        "hair": [128, 56, 36],         # Warm auburn
-        "primary": [28, 138, 96],      # Emerald cardigan
-        "secondary": [241, 245, 240],  # White collar shirt
-        "pants": [56, 62, 72],
-        "shoes": [78, 52, 38],
-        "accent": [245, 190, 72],      # Sprint badge gold
-        "dark_trim": [22, 82, 58],
-        "prop_light": [182, 140, 92],  # Wooden clipboard
-        "eyes": [32, 38, 46],
+        "skin": [224, 180, 148],
+        "hair": [142, 72, 48],         # Warm auburn
+        "primary": [68, 134, 96],      # Sage-emerald knit cardigan
+        "secondary": [248, 244, 232],
+        "pants": [74, 78, 72],
+        "shoes": [108, 72, 50],
+        "accent": [224, 168, 68],      # Warm gold sprint pin
+        "dark_trim": [48, 74, 58],
+        "prop_light": [196, 156, 108], # Wooden sketchbook clipboard
+        "eyes": [46, 40, 36],
         "glasses": False,
         "visor": False,
         "style": "cardigan",
@@ -70,16 +69,16 @@ DEFAULT_ROLES: Dict[str, Dict] = {
     "architect": {
         "display_name": "Marcus",
         "title": "Tech Lead / Architect",
-        "skin": [222, 178, 146],
-        "hair": [66, 70, 78],          # Silver-streaked charcoal
-        "primary": [52, 58, 68],       # Charcoal turtleneck
-        "secondary": [84, 92, 106],    # Collar shading
-        "pants": [38, 42, 52],
-        "shoes": [30, 32, 38],
-        "accent": [34, 211, 238],      # Cyan blueprint glint
-        "dark_trim": [198, 158, 82],   # Brass glasses
-        "prop_light": [186, 230, 253],
-        "eyes": [26, 40, 56],
+        "skin": [234, 198, 168],
+        "hair": [84, 84, 90],          # Soft silver-slate
+        "primary": [74, 84, 98],       # Warm slate-charcoal turtleneck
+        "secondary": [108, 118, 132],
+        "pants": [58, 62, 70],
+        "shoes": [66, 52, 42],
+        "accent": [72, 178, 196],      # Blueprint teal pin
+        "dark_trim": [186, 146, 76],   # Thin round brass glasses
+        "prop_light": [222, 238, 244],
+        "eyes": [40, 52, 66],
         "glasses": True,
         "visor": False,
         "style": "turtleneck",
@@ -87,16 +86,16 @@ DEFAULT_ROLES: Dict[str, Dict] = {
     "designer": {
         "display_name": "Sora",
         "title": "UI/UX Designer",
-        "skin": [238, 198, 170],
-        "hair": [34, 32, 42],          # Ink black
-        "primary": [214, 92, 74],      # Terracotta coral jacket
-        "secondary": [46, 44, 54],     # Dark inner tee
-        "pants": [62, 68, 82],
-        "shoes": [232, 224, 212],      # Off-white sneakers
-        "accent": [250, 204, 108],     # Gold clasp / swatch
-        "dark_trim": [48, 44, 52],     # Charcoal beret
-        "prop_light": [216, 222, 232], # Silver stylus
-        "eyes": [42, 36, 48],
+        "skin": [246, 214, 190],
+        "hair": [52, 44, 52],
+        "primary": [206, 98, 76],      # Terracotta coral jacket
+        "secondary": [246, 238, 224],
+        "pants": [82, 86, 98],
+        "shoes": [236, 228, 212],
+        "accent": [238, 192, 92],
+        "dark_trim": [66, 52, 54],     # Charcoal wool beret
+        "prop_light": [216, 184, 142], # Wooden stylus
+        "eyes": [52, 40, 48],
         "glasses": False,
         "visor": False,
         "style": "jacket",
@@ -104,16 +103,16 @@ DEFAULT_ROLES: Dict[str, Dict] = {
     "frontend-dev": {
         "display_name": "Leo",
         "title": "Frontend Developer",
-        "skin": [216, 168, 130],
-        "hair": [58, 38, 28],          # Curly espresso
-        "primary": [20, 148, 158],     # Teal zip hoodie
-        "secondary": [34, 42, 54],     # Graphic tee
-        "pants": [48, 58, 78],         # Denim indigo
-        "shoes": [228, 232, 236],
-        "accent": [94, 234, 212],      # Mint LED accent
-        "dark_trim": [36, 42, 48],     # Headphones frame
-        "prop_light": [56, 189, 248],
-        "eyes": [30, 36, 44],
+        "skin": [232, 188, 156],
+        "hair": [78, 52, 38],
+        "primary": [58, 138, 142],     # Dusty teal linen hoodie
+        "secondary": [240, 236, 224],
+        "pants": [72, 84, 102],
+        "shoes": [234, 228, 214],
+        "accent": [128, 206, 186],
+        "dark_trim": [136, 92, 58],    # Warm tan leather headphones
+        "prop_light": [168, 218, 226],
+        "eyes": [44, 48, 52],
         "glasses": False,
         "visor": False,
         "style": "hoodie",
@@ -121,16 +120,16 @@ DEFAULT_ROLES: Dict[str, Dict] = {
     "backend-dev": {
         "display_name": "Devon",
         "title": "Backend Developer",
-        "skin": [168, 118, 86],
-        "hair": [34, 26, 22],
-        "primary": [58, 92, 136],      # Steel-blue button shirt
-        "secondary": [212, 222, 236],  # Undershirt / collar
-        "pants": [46, 48, 58],
-        "shoes": [54, 40, 32],
-        "accent": [245, 158, 66],      # Amber server LED
-        "dark_trim": [32, 46, 68],
-        "prop_light": [238, 228, 214], # Ceramic coffee mug
-        "eyes": [26, 28, 34],
+        "skin": [188, 138, 104],
+        "hair": [48, 38, 32],
+        "primary": [74, 104, 142],     # Dusty indigo rolled shirt
+        "secondary": [236, 234, 226],
+        "pants": [64, 64, 70],
+        "shoes": [86, 62, 44],
+        "accent": [228, 154, 68],
+        "dark_trim": [52, 64, 84],
+        "prop_light": [242, 232, 214], # Ceramic teacup
+        "eyes": [38, 36, 36],
         "glasses": False,
         "visor": False,
         "style": "shirt",
@@ -138,16 +137,16 @@ DEFAULT_ROLES: Dict[str, Dict] = {
     "worker": {
         "display_name": "Sam",
         "title": "General Worker",
-        "skin": [226, 180, 142],
-        "hair": [96, 64, 38],          # Chestnut messy hair
-        "primary": [138, 140, 64],     # Olive-ochre utility vest
-        "secondary": [52, 56, 62],     # Charcoal tee
-        "pants": [78, 70, 58],         # Utility cargo
-        "shoes": [62, 48, 34],
-        "accent": [218, 168, 68],      # Brass gear pin
-        "dark_trim": [66, 62, 40],
-        "prop_light": [196, 198, 202],
-        "eyes": [34, 40, 44],
+        "skin": [236, 198, 166],
+        "hair": [112, 74, 46],
+        "primary": [136, 142, 74],     # Olive-moss canvas vest
+        "secondary": [238, 230, 212],
+        "pants": [96, 84, 68],
+        "shoes": [84, 60, 42],
+        "accent": [216, 168, 72],
+        "dark_trim": [78, 72, 46],
+        "prop_light": [212, 206, 192],
+        "eyes": [46, 44, 38],
         "glasses": False,
         "visor": False,
         "style": "vest",
@@ -155,36 +154,70 @@ DEFAULT_ROLES: Dict[str, Dict] = {
     "qa-verifier": {
         "display_name": "Nora",
         "title": "QA Verifier",
-        "skin": [210, 164, 132],
-        "hair": [40, 36, 44],
-        "primary": [112, 128, 146],    # Crisp slate lab jacket
-        "secondary": [236, 242, 246],  # Clean inner shirt
-        "pants": [42, 48, 58],
-        "shoes": [36, 42, 52],
-        "accent": [34, 197, 94],       # Emerald pass shield
-        "dark_trim": [245, 168, 48],   # Amber diagnostic visor
-        "prop_light": [134, 239, 172],
-        "eyes": [28, 38, 44],
+        "skin": [228, 188, 160],
+        "hair": [56, 48, 56],
+        "primary": [146, 160, 166],    # Cream-slate studio coat
+        "secondary": [248, 244, 234],
+        "pants": [68, 74, 82],
+        "shoes": [62, 54, 48],
+        "accent": [62, 168, 108],      # Emerald leaf badge
+        "dark_trim": [226, 158, 58],   # Amber diagnostic brow visor
+        "prop_light": [182, 232, 194],
+        "eyes": [40, 48, 52],
         "glasses": False,
         "visor": True,
         "style": "labcoat",
     },
     "overflow-dev": {
-        "display_name": "Bot-Dev",
-        "title": "Elastic Swarm Developer",
-        "skin": [224, 186, 156],
-        "hair": [48, 56, 72],
-        "primary": [42, 132, 198],     # Electric sky-cyan hoodie
-        "secondary": [232, 244, 252],
-        "pants": [44, 52, 68],
-        "shoes": [216, 228, 238],
-        "accent": [125, 211, 252],     # Sky glow
-        "dark_trim": [28, 44, 62],
-        "prop_light": [186, 230, 253],
-        "eyes": [24, 38, 56],
+        "display_name": "Ponyo-Dev",
+        "title": "Swarm Developer",
+        "skin": [240, 204, 178],
+        "hair": [68, 74, 92],
+        "primary": [78, 146, 186],     # Soft sky-blue knit pullover
+        "secondary": [246, 244, 236],
+        "pants": [68, 76, 92],
+        "shoes": [232, 226, 214],
+        "accent": [242, 198, 108],
+        "dark_trim": [58, 86, 112],
+        "prop_light": [216, 236, 248],
+        "eyes": [40, 52, 68],
         "glasses": False,
         "visor": False,
         "style": "hoodie",
+    },
+    "agency-creative": {
+        "display_name": "Kiki",
+        "title": "Agency Creative Director",
+        "skin": [244, 212, 186],
+        "hair": [96, 56, 44],
+        "primary": [108, 146, 108],    # Sage linen painter smock
+        "secondary": [206, 96, 74],    # Terracotta scarf
+        "pants": [78, 74, 68],
+        "shoes": [112, 74, 48],
+        "accent": [244, 198, 106],     # Palette ochre
+        "dark_trim": [228, 216, 194],  # Cream beret
+        "prop_light": [236, 222, 194], # Watercolor board
+        "eyes": [48, 42, 38],
+        "glasses": False,
+        "visor": False,
+        "style": "smock",
+    },
+    "specialist": {
+        "display_name": "Haku",
+        "title": "Atelier Specialist",
+        "skin": [236, 200, 172],
+        "hair": [58, 66, 76],
+        "primary": [66, 96, 128],      # Indigo-teal atelier coat
+        "secondary": [224, 168, 74],   # Ochre scarf
+        "pants": [64, 62, 66],
+        "shoes": [92, 64, 44],
+        "accent": [236, 182, 78],      # Brass compass pin
+        "dark_trim": [128, 86, 50],    # Leather satchel strap
+        "prop_light": [244, 236, 218],
+        "eyes": [38, 52, 62],
+        "glasses": False,
+        "visor": False,
+        "style": "coat",
     },
 }
 
@@ -193,7 +226,7 @@ def clamp(v: float) -> int:
     return max(0, min(255, int(round(v))))
 
 
-def shade(color: List[int], factor: float) -> RGB:
+def shade(color: List[int] | RGB, factor: float) -> RGB:
     return (clamp(color[0] * factor), clamp(color[1] * factor), clamp(color[2] * factor))
 
 
@@ -206,19 +239,13 @@ def blend(c1: RGB, c2: RGB, t: float) -> RGB:
 
 
 def sample_nanobanana_accent(img_path: Path, fallback_primary: List[int]) -> List[int]:
-    """If a user drops a Nano Banana PNG into assets/nanobanana/<role>.png, sample torso color."""
     try:
         im = Image.open(img_path).convert("RGB")
         w, h = im.size
-        # Sample mid-lower center chest region (avoiding outer studio background)
         crop = im.crop((int(w * 0.30), int(h * 0.62), int(w * 0.70), int(h * 0.90)))
-        small = crop.resize((12, 12), Image.Resampling.BILINEAR)
+        small = crop.resize((16, 16), Image.Resampling.BILINEAR)
         pixels = list(small.getdata())
-        # Filter out flat dark slate background (#1e293b +/- tolerance)
-        filtered = [
-            p for p in pixels
-            if abs(p[0] - 30) + abs(p[1] - 41) + abs(p[2] - 59) > 48
-        ]
+        filtered = [p for p in pixels if abs(p[0] - 238) + abs(p[1] - 229) + abs(p[2] - 208) > 42]
         if len(filtered) >= 12:
             q = Image.new("RGB", (len(filtered), 1))
             q.putdata(filtered)
@@ -233,307 +260,195 @@ def sample_nanobanana_accent(img_path: Path, fallback_primary: List[int]) -> Lis
     return fallback_primary
 
 
-def fill_tile(draw: ImageDraw.ImageDraw, col: int, row: int, color: RGB) -> None:
-    x0, y0 = col * 64, row * 64
-    draw.rectangle([x0, y0, x0 + 63, y0 + 63], fill=color)
+def fill_tile(draw: ImageDraw.ImageDraw, col: int, row: int, color: RGB) -> Tuple[int, int]:
+    x0, y0 = col * 128, row * 128
+    draw.rectangle([x0, y0, x0 + 127, y0 + 127], fill=color)
+    return x0, y0
 
 
-def put_px16(draw: ImageDraw.ImageDraw, col: int, row: int, x: int, y: int, color: RGB) -> None:
-    """Paint one logical 16x16 pixel (4x4 real pixels) inside atlas tile (col, row)."""
-    if 0 <= x < 16 and 0 <= y < 16:
-        px = col * 64 + x * 4
-        py = row * 64 + y * 4
-        draw.rectangle([px, py, px + 3, py + 3], fill=color)
-
-
-def paint_grid16(draw: ImageDraw.ImageDraw, col: int, row: int, base: RGB, fn) -> None:
-    fill_tile(draw, col, row, base)
-    for y in range(16):
-        for x in range(16):
-            c = fn(x, y)
-            if c is not None:
-                put_px16(draw, col, row, x, y, c)
+def draw_soft_wash(img: Image.Image, x0: int, y0: int, base: RGB, dark: RGB, light: RGB) -> None:
+    """Apply subtle painterly vertical gouache gradient across a 128x128 tile."""
+    d = ImageDraw.Draw(img)
+    for y in range(128):
+        t = y / 127.0
+        col = blend(light, base, t * 1.4) if t < 0.5 else blend(base, dark, (t - 0.5) * 1.3)
+        d.line([(x0, y0 + y), (x0 + 127, y0 + y)], fill=col)
 
 
 def generate_uv_atlas(role: str, cfg: Dict) -> Path:
     TEX_DIR.mkdir(parents=True, exist_ok=True)
-    img = Image.new("RGB", (256, 256), (30, 41, 59))
+    img = Image.new("RGB", (512, 512), (242, 232, 212))
     d = ImageDraw.Draw(img)
 
     skin = tuple(cfg["skin"])
-    skin_d = shade(cfg["skin"], 0.84)
-    skin_l = shade(cfg["skin"], 1.07)
-    blush = blend(skin, (226, 118, 112), 0.34)
+    skin_d = shade(skin, 0.88)
+    skin_l = shade(skin, 1.04)
+    blush = blend(skin, (230, 118, 108), 0.36)
+    ink = (72, 52, 42)
     hair = tuple(cfg["hair"])
-    hair_d = shade(cfg["hair"], 0.72)
-    hair_l = shade(cfg["hair"], 1.24)
+    hair_d = shade(hair, 0.78)
+    hair_l = shade(hair, 1.24)
     pri = tuple(cfg["primary"])
-    pri_d = shade(cfg["primary"], 0.76)
-    pri_l = shade(cfg["primary"], 1.18)
+    pri_d = shade(pri, 0.80)
+    pri_l = shade(pri, 1.14)
     sec = tuple(cfg["secondary"])
-    sec_d = shade(cfg["secondary"], 0.86)
+    sec_d = shade(sec, 0.88)
     pants = tuple(cfg["pants"])
-    pants_d = shade(cfg["pants"], 0.78)
+    pants_d = shade(pants, 0.80)
     shoes = tuple(cfg["shoes"])
     accent = tuple(cfg["accent"])
-    accent_l = shade(cfg["accent"], 1.25)
+    accent_l = shade(accent, 1.20)
     trim = tuple(cfg["dark_trim"])
     prop_l = tuple(cfg["prop_light"])
     eyes = tuple(cfg["eyes"])
-    white = (246, 248, 252)
+    white = (252, 250, 246)
 
-    # (0, 0) face_front
-    def face_fn(x: int, y: int):
-        # Hairline / bangs
-        if y <= 2:
-            return hair_l if (x + y) % 5 == 0 else (hair_d if y == 2 and x % 3 == 0 else hair)
-        if y == 3 and (x <= 2 or x >= 13 or (role in ("pm", "designer", "po") and x in (5, 6, 10))):
-            return hair
-        if (x == 0 or x == 15) and y <= 6:
-            return hair_d
-        # Outer rim shade
-        if x == 0 or x == 15 or y == 15:
-            return skin_d
-        # Eyebrows
-        if y == 6 and (x in (3, 4, 5) or x in (10, 11, 12)):
-            return hair_d
-        # Eyes (crisp 3x3 expressive HD-2D eyes)
-        if y in (7, 8, 9) and x in (3, 4, 5, 10, 11, 12):
-            if x in (4, 11) and y == 7:
-                return white
-            if y == 7 and x in (3, 12):
-                return eyes
-            return shade(list(eyes), 0.75) if y == 8 else eyes
-        # Optional round brass glasses (Architect)
-        if cfg.get("glasses"):
-            if (y == 6 or y == 10) and (2 <= x <= 6 or 9 <= x <= 13):
-                return trim
-            if 6 <= y <= 10 and x in (2, 6, 9, 13):
-                return trim
-            if y == 8 and x in (7, 8):
-                return trim
-            if y == 7 and x in (5, 12):
-                return accent_l
-        # Optional amber diagnostic visor (QA)
-        if cfg.get("visor"):
-            if 6 <= y <= 9 and 1 <= x <= 14:
-                if y == 6 or y == 9 or x in (1, 14):
-                    return trim
-                if x in (4, 11) and y == 7:
-                    return white
-                if x in (3, 4, 5, 10, 11, 12) and y in (7, 8):
-                    return blend(eyes, trim, 0.32)
-                return blend(skin, trim, 0.42)
-        # Cheeks
-        if y == 10 and x in (2, 3, 12, 13):
-            return blush
-        # Subtle nose
-        if y == 10 and x in (7, 8):
-            return skin_d
-        # Warm smile
-        if y == 12 and x in (6, 7, 8, 9):
-            return shade(list(skin), 0.56)
-        if y == 11 and x in (5, 10):
-            return shade(list(skin), 0.68)
-        # Top forehead highlight
-        if y == 4 and 4 <= x <= 11:
-            return skin_l
-        return skin
+    # (0, 0) face_front — Soft Studio Ghibli hand-drawn anime face!
+    x0, y0 = fill_tile(d, 0, 0, skin)
+    draw_soft_wash(img, x0, y0, skin, skin_d, skin_l)
+    # Soft bangs sweep across top
+    d.pieslice([x0 - 16, y0 - 28, x0 + 144, y0 + 52], 0, 180, fill=hair)
+    for sx in range(6, 122, 18):
+        d.polygon([(x0 + sx, y0 + 16), (x0 + sx + 14, y0 + 16), (x0 + sx + 4, y0 + 36)], fill=hair)
+    d.arc([x0 + 16, y0 + 6, x0 + 112, y0 + 28], 180, 355, fill=hair_l, width=3)
 
-    paint_grid16(d, 0, 0, skin, face_fn)
+    # Rosy watercolor blush cheeks
+    d.ellipse([x0 + 16, y0 + 76, x0 + 38, y0 + 92], fill=blush)
+    d.ellipse([x0 + 90, y0 + 76, x0 + 112, y0 + 92], fill=blush)
+
+    # Soft eyebrows
+    d.arc([x0 + 24, y0 + 42, x0 + 50, y0 + 54], 195, 345, fill=hair_d, width=3)
+    d.arc([x0 + 78, y0 + 42, x0 + 104, y0 + 54], 195, 345, fill=hair_d, width=3)
+
+    # Expressive Ghibli rounded eyes with crisp sepia lash & twin catchlights
+    for ex in (38, 90):
+        d.ellipse([x0 + ex - 13, y0 + 52, x0 + ex + 13, y0 + 80], fill=white, outline=ink, width=2)
+        d.ellipse([x0 + ex - 9, y0 + 55, x0 + ex + 9, y0 + 78], fill=eyes)
+        d.ellipse([x0 + ex - 5, y0 + 61, x0 + ex + 5, y0 + 72], fill=shade(eyes, 0.55))
+        d.ellipse([x0 + ex - 6, y0 + 57, x0 + ex - 1, y0 + 62], fill=white)
+        d.ellipse([x0 + ex + 3, y0 + 69, x0 + ex + 6, y0 + 72], fill=(235, 240, 246))
+        d.arc([x0 + ex - 14, y0 + 50, x0 + ex + 14, y0 + 68], 185, 355, fill=ink, width=4)
+
+    # Delicate tiny nose shadow + warm smile
+    d.arc([x0 + 60, y0 + 78, x0 + 68, y0 + 88], 20, 160, fill=shade(skin, 0.72), width=2)
+    d.arc([x0 + 48, y0 + 84, x0 + 80, y0 + 104], 15, 165, fill=ink, width=3)
+
+    # Thin painted glasses accent if architect
+    if cfg.get("glasses"):
+        d.ellipse([x0 + 18, y0 + 46, x0 + 56, y0 + 84], outline=trim, width=4)
+        d.ellipse([x0 + 72, y0 + 46, x0 + 110, y0 + 84], outline=trim, width=4)
+        d.line([(x0 + 56, y0 + 64), (x0 + 72, y0 + 64)], fill=trim, width=3)
 
     # (1, 0) head_side
-    def side_fn(x: int, y: int):
-        if y <= 3 or (y <= 7 and x >= 10) or (y <= 11 and x >= 12):
-            return hair_l if (x + y) % 6 == 0 else (hair_d if x % 4 == 0 else hair)
-        if 8 <= y <= 10 and 8 <= x <= 10:
-            return skin_d if x == 9 else skin_l
-        if y == 15:
-            return skin_d
-        return skin
+    x0, y0 = fill_tile(d, 1, 0, skin)
+    draw_soft_wash(img, x0, y0, skin, skin_d, skin_l)
+    d.polygon([(x0, y0), (x0 + 128, y0), (x0 + 128, y0 + 128), (x0 + 88, y0 + 128), (x0 + 76, y0 + 64), (x0, y0 + 30)], fill=hair)
+    d.ellipse([x0 + 56, y0 + 64, x0 + 76, y0 + 86], fill=skin_d, outline=shade(skin, 0.78), width=2)
 
-    paint_grid16(d, 1, 0, skin, side_fn)
-
-    # (2, 0) hair_top
-    def htop_fn(x: int, y: int):
-        if (x + y * 2) % 7 == 0:
-            return hair_l
-        if (x * 3 + y) % 9 == 0:
-            return hair_d
-        return hair
-
-    paint_grid16(d, 2, 0, hair, htop_fn)
+    # (2, 0) hair_top — painted hair strand sweeps
+    x0, y0 = fill_tile(d, 2, 0, hair)
+    draw_soft_wash(img, x0, y0, hair, hair_d, hair_l)
+    for sy in range(12, 120, 16):
+        d.arc([x0 - 10, y0 + sy - 12, x0 + 138, y0 + sy + 18], 10, 170, fill=hair_l if (sy // 16) % 2 == 0 else hair_d, width=3)
 
     # (3, 0) hair_back
-    def hback_fn(x: int, y: int):
-        if y >= 13:
-            return skin_d if y == 15 else skin
-        if y == 12 and x in (0, 1, 14, 15):
-            return skin_d
-        if (x + y) % 6 == 0:
-            return hair_l
-        if y % 4 == 0 or x in (0, 15):
-            return hair_d
-        return hair
+    x0, y0 = fill_tile(d, 3, 0, hair)
+    draw_soft_wash(img, x0, y0, hair, hair_d, hair_l)
+    d.rectangle([x0, y0 + 106, x0 + 128, y0 + 128], fill=skin_d)
+    for sx in range(8, 124, 18):
+        d.line([(x0 + sx, y0 + 8), (x0 + sx + 2, y0 + 106)], fill=hair_d, width=2)
 
-    paint_grid16(d, 3, 0, hair, hback_fn)
-
-    # (0, 1) torso_front — role-tailored outfits!
+    # (0, 1) torso_front — tailored painterly outfits with sepia ink lines
     style = cfg.get("style", "hoodie")
+    x0, y0 = fill_tile(d, 0, 1, pri)
+    draw_soft_wash(img, x0, y0, pri, pri_d, pri_l)
 
-    def torso_front_fn(x: int, y: int):
-        if x == 0 or x == 15 or y == 15:
-            return pri_d
-        if style == "blazer":
-            if y <= 6 and 5 <= x <= 10 and abs(x - 7.5) < (6.5 - y * 0.6):
-                return sec if y > 1 else sec_d
-            if y == 1 and x in (7, 8):
-                return accent
-            if x in (4, 11) and y <= 7:
-                return pri_l
-            if y >= 7 and x in (7, 8):
-                return pri_d
-            if y == 5 and x in (11, 12):
-                return accent
-            if y in (10, 11) and (2 <= x <= 4 or 11 <= x <= 13):
-                return pri_d
-        elif style == "cardigan":
-            if y <= 7 and 5 <= x <= 10 and abs(x - 7.5) < (6.5 - y * 0.65):
-                return sec
-            if x in (7, 8) and y >= 7:
-                return trim
-            if y in (8, 11, 14) and x == 7:
-                return accent
-            if 5 <= y <= 8 and x in (10, 11):
-                return accent if y >= 7 else sec_d  # lanyard badge
-        elif style == "turtleneck":
-            if y <= 2:
-                return pri_l if x % 2 == 0 else pri_d
-            if y in (4, 8, 12) and x % 4 == 0:
-                return pri_d
-            if y == 5 and x in (11, 12):
-                return accent  # blueprint pin
-        elif style == "jacket":
-            if 6 <= x <= 9:
-                return sec_d if y == 0 else sec
-            if x in (5, 10):
-                return pri_l
-            if y == 13:
-                return trim
-            if y in (9, 10) and x in (2, 3, 12, 13):
-                return pri_d
-            if y == 4 and x in (3, 4):
-                return accent
-        elif style == "hoodie":
-            if y <= 2 and 4 <= x <= 11:
-                return sec
-            if 3 <= y <= 7 and x in (6, 9):
-                return sec  # hoodie strings
-            if x == 7:
-                return trim if y > 2 else sec  # zipper
-            if y >= 10 and 3 <= x <= 12 and (y == 10 or x in (3, 12)):
-                return pri_d
-            if y == 5 and x in (11, 12):
-                return accent  # badge
-        elif style == "shirt":
-            if y <= 1 and 5 <= x <= 10:
-                return sec
-            if x in (7, 8):
-                return pri_d if y % 3 == 0 else pri_l
-            if y in (5, 6, 7) and 10 <= x <= 13:
-                return pri_d if y == 5 else pri
-            if y == 4 and x in (11, 12):
-                return accent
-        elif style == "vest":
-            if y <= 2 and 5 <= x <= 10:
-                return sec
-            if x in (7, 8):
-                return sec if y < 6 else trim
-            if y in (8, 9, 10, 11) and (2 <= x <= 5 or 10 <= x <= 13):
-                return trim if y == 8 else pri_d
-            if y == 5 and x in (3, 4):
-                return accent  # brass gear pin
-        elif style == "labcoat":
-            if y <= 6 and 6 <= x <= 9:
-                return sec
-            if x in (5, 10) and y <= 7:
-                return pri_l
-            if y >= 7 and x == 7:
-                return pri_d
-            if y in (4, 5, 6) and x in (11, 12):
-                return accent  # QA emerald shield badge
-            if y in (10, 11, 12) and (2 <= x <= 4 or 11 <= x <= 13):
-                return pri_d
-        # Subtle pixel weave
-        if (x + y * 2) % 11 == 0:
-            return pri_l
-        if (x * 2 + y) % 13 == 0:
-            return pri_d
-        return pri
-
-    paint_grid16(d, 0, 1, pri, torso_front_fn)
+    if style in ("blazer", "cardigan", "labcoat", "jacket"):
+        # V-neck inner shirt + crisp lapels + buttons
+        d.polygon([(x0 + 38, y0), (x0 + 90, y0), (x0 + 64, y0 + 58)], fill=sec, outline=ink)
+        d.line([(x0 + 38, y0), (x0 + 64, y0 + 58)], fill=ink, width=3)
+        d.line([(x0 + 90, y0), (x0 + 64, y0 + 58)], fill=ink, width=3)
+        d.line([(x0 + 64, y0 + 58), (x0 + 64, y0 + 127)], fill=pri_d, width=3)
+        for by in (72, 92, 112):
+            d.ellipse([x0 + 59, y0 + by, x0 + 69, y0 + by + 10], fill=accent if style != "labcoat" else pri_d, outline=ink, width=1)
+        # Pocket + badge
+        d.rounded_rectangle([x0 + 80, y0 + 34, x0 + 106, y0 + 56], radius=4, fill=accent, outline=ink, width=2)
+        d.rounded_rectangle([x0 + 18, y0 + 86, x0 + 48, y0 + 112], radius=4, fill=pri_d, outline=ink, width=2)
+    elif style in ("smock", "coat"):
+        # Cozy draped scarf across shoulders + center coat seam + satchel strap
+        d.polygon([(x0 + 12, y0), (x0 + 116, y0), (x0 + 96, y0 + 28), (x0 + 32, y0 + 28)], fill=sec, outline=ink)
+        d.polygon([(x0 + 42, y0 + 24), (x0 + 62, y0 + 24), (x0 + 56, y0 + 72), (x0 + 36, y0 + 66)], fill=sec, outline=ink)
+        if style == "coat":
+            d.line([(x0 + 12, y0 + 4), (x0 + 118, y0 + 124)], fill=trim, width=14)
+        d.ellipse([x0 + 86, y0 + 40, x0 + 104, y0 + 58], fill=accent, outline=ink, width=2)
+    elif style == "hoodie":
+        d.pieslice([x0 + 34, y0 - 18, x0 + 94, y0 + 26], 0, 180, fill=sec, outline=ink)
+        d.line([(x0 + 64, y0 + 24), (x0 + 64, y0 + 127)], fill=trim, width=4)
+        d.line([(x0 + 52, y0 + 22), (x0 + 52, y0 + 56)], fill=sec, width=3)
+        d.line([(x0 + 76, y0 + 22), (x0 + 76, y0 + 56)], fill=sec, width=3)
+        d.rounded_rectangle([x0 + 24, y0 + 84, x0 + 104, y0 + 118], radius=10, fill=pri_d, outline=ink, width=2)
+    elif style == "vest":
+        d.polygon([(x0 + 36, y0), (x0 + 92, y0), (x0 + 64, y0 + 42)], fill=sec, outline=ink)
+        d.rounded_rectangle([x0 + 18, y0 + 68, x0 + 52, y0 + 108], radius=5, fill=pri_d, outline=ink, width=2)
+        d.rounded_rectangle([x0 + 76, y0 + 68, x0 + 110, y0 + 108], radius=5, fill=pri_d, outline=ink, width=2)
+        d.ellipse([x0 + 26, y0 + 34, x0 + 44, y0 + 52], fill=accent, outline=ink, width=2)
+    else:  # turtleneck / shirt
+        d.rectangle([x0 + 28, y0, x0 + 100, y0 + 22], fill=pri_l if style == "turtleneck" else sec, outline=ink, width=2)
+        if style == "shirt":
+            d.line([(x0 + 64, y0 + 22), (x0 + 64, y0 + 127)], fill=pri_d, width=3)
+            for by in (40, 66, 92):
+                d.ellipse([x0 + 60, y0 + by, x0 + 68, y0 + by + 8], fill=sec, outline=ink, width=1)
+        d.ellipse([x0 + 84, y0 + 40, x0 + 100, y0 + 56], fill=accent, outline=ink, width=2)
 
     # (1, 1) torso_back
-    def tback_fn(x: int, y: int):
-        if x in (0, 15) or y == 15:
-            return pri_d
-        if y == 1 and 4 <= x <= 11:
-            return pri_l if style == "hoodie" else pri_d
-        if (x + y) % 9 == 0:
-            return pri_d
-        if (x * 2 + y) % 12 == 0:
-            return pri_l
-        return pri
-
-    paint_grid16(d, 1, 1, pri, tback_fn)
+    x0, y0 = fill_tile(d, 1, 1, pri)
+    draw_soft_wash(img, x0, y0, pri, pri_d, pri_l)
+    d.arc([x0 + 18, y0 + 12, x0 + 110, y0 + 52], 10, 170, fill=pri_d, width=2)
 
     # (2, 1) torso_side
-    paint_grid16(d, 2, 1, pri, lambda x, y: pri_d if x in (0, 15) or y in (7, 15) else (pri_l if x == 4 and y % 2 == 0 else pri))
+    x0, y0 = fill_tile(d, 2, 1, pri)
+    draw_soft_wash(img, x0, y0, pri, pri_d, pri_l)
 
-    # (3, 1) sleeve (with cuff and subtle skin wrist at bottom)
-    def sleeve_fn(x: int, y: int):
-        if y >= 13:
-            return skin_d if y == 15 else skin
-        if y == 12:
-            return pri_d if style != "shirt" else sec_d
-        if x in (0, 15):
-            return pri_d
-        if (x + y) % 7 == 0:
-            return pri_l
-        return pri
-
-    paint_grid16(d, 3, 1, pri, sleeve_fn)
+    # (3, 1) sleeve with warm cuff
+    x0, y0 = fill_tile(d, 3, 1, pri)
+    draw_soft_wash(img, x0, y0, pri, pri_d, pri_l)
+    d.rectangle([x0, y0 + 98, x0 + 128, y0 + 110], fill=pri_d, outline=ink, width=1)
+    d.rectangle([x0, y0 + 110, x0 + 128, y0 + 128], fill=skin)
 
     # (0, 2) skin_plain
-    paint_grid16(d, 0, 2, skin, lambda x, y: skin_d if x in (0, 15) or y in (0, 15) else (skin_l if (x + y) % 9 == 0 else skin))
+    x0, y0 = fill_tile(d, 0, 2, skin)
+    draw_soft_wash(img, x0, y0, skin, skin_d, skin_l)
 
     # (1, 2) pants
-    paint_grid16(d, 1, 2, pants, lambda x, y: pants_d if x in (0, 7, 8, 15) or y == 15 else (shade(list(pants), 1.12) if (x + y * 3) % 13 == 0 else pants))
+    x0, y0 = fill_tile(d, 1, 2, pants)
+    draw_soft_wash(img, x0, y0, pants, pants_d, shade(pants, 1.12))
 
     # (2, 2) shoes
-    paint_grid16(d, 2, 2, shoes, lambda x, y: (226, 228, 232) if y >= 13 else (shade(list(shoes), 0.72) if x in (0, 15) else (shade(list(shoes), 1.18) if y == 4 and 4 <= x <= 11 else shoes)))
+    x0, y0 = fill_tile(d, 2, 2, shoes)
+    draw_soft_wash(img, x0, y0, shoes, shade(shoes, 0.78), shade(shoes, 1.16))
+    d.rectangle([x0, y0 + 102, x0 + 128, y0 + 128], fill=(238, 232, 218))
 
     # (3, 2) accent
-    paint_grid16(d, 3, 2, accent, lambda x, y: accent_l if (x + y) % 5 == 0 else (shade(list(accent), 0.80) if x in (0, 15) or y in (0, 15) else accent))
+    x0, y0 = fill_tile(d, 3, 2, accent)
+    draw_soft_wash(img, x0, y0, accent, shade(accent, 0.84), accent_l)
 
-    # (0, 3) screen_glow (tablet/clipboard/blueprint lines)
-    def screen_fn(x: int, y: int):
-        if x in (0, 15) or y in (0, 15):
-            return trim
-        if y in (3, 6, 9, 12) and 2 <= x <= 12:
-            return accent_l if y in (3, 9) else white
-        return shade(list(accent), 0.35)
-
-    paint_grid16(d, 0, 3, trim, screen_fn)
+    # (0, 3) screen_glow / tablet sketchbook
+    x0, y0 = fill_tile(d, 0, 3, trim)
+    d.rounded_rectangle([x0 + 10, y0 + 10, x0 + 118, y0 + 118], radius=8, fill=shade(accent, 0.4), outline=trim, width=4)
+    for ly in (28, 50, 72, 94):
+        d.rounded_rectangle([x0 + 22, y0 + ly, x0 + 104, y0 + ly + 10], radius=4, fill=accent_l if ly < 60 else white)
 
     # (1, 3) dark_trim
-    paint_grid16(d, 1, 3, trim, lambda x, y: shade(list(trim), 0.78) if x in (0, 15) or y in (0, 15) else (shade(list(trim), 1.18) if (x + y) % 6 == 0 else trim))
+    x0, y0 = fill_tile(d, 1, 3, trim)
+    draw_soft_wash(img, x0, y0, trim, shade(trim, 0.80), shade(trim, 1.18))
 
     # (2, 3) prop_light
-    paint_grid16(d, 2, 3, prop_l, lambda x, y: shade(list(prop_l), 0.82) if x in (0, 15) or y in (0, 15) else prop_l)
+    x0, y0 = fill_tile(d, 2, 3, prop_l)
+    draw_soft_wash(img, x0, y0, prop_l, shade(prop_l, 0.86), shade(prop_l, 1.08))
 
     # (3, 3) hair_extra
-    paint_grid16(d, 3, 3, hair_l, lambda x, y: hair if (x + y) % 3 == 0 else hair_l)
+    x0, y0 = fill_tile(d, 3, 3, hair_l)
+    draw_soft_wash(img, x0, y0, hair_l, hair, shade(hair, 1.32))
 
     out_path = TEX_DIR / f"{role}_uv.png"
     img.save(out_path, "PNG")
@@ -549,49 +464,48 @@ def stage_uv() -> None:
         if nb_path.exists():
             cfg["primary"] = sample_nanobanana_accent(nb_path, cfg["primary"])
             cfg["source"] = "nanobanana"
-            print(f"[uv] {role}: sampled Nano Banana primary={cfg['primary']}")
         else:
-            cfg["source"] = "ubuntu_curated"
+            cfg["source"] = "ghibli_blender"
         atlas_path = generate_uv_atlas(role, cfg)
         cfg["uv_atlas"] = str(atlas_path.relative_to(REPO_ROOT)).replace("\\", "/")
         palettes[role] = cfg
 
     PALETTE_JSON.write_text(json.dumps(palettes, indent=2), encoding="utf-8")
-    print(f"[uv] Wrote {len(palettes)} atlases and {PALETTE_JSON.name}")
+    print(f"[uv] Wrote {len(palettes)} painterly 512x512 Ghibli UV atlases and {PALETTE_JSON.name}")
 
 
-def quantize_pixel_portrait(src_path: Path, dst_path: Path, grid: int = 56, out_size: int = 256, colors: int = 44) -> None:
+def polish_ghibli_portrait(src_path: Path, dst_path: Path, out_size: int = 256) -> None:
+    """Create a crisp illustrated warm-parchment Studio Ghibli portrait (no blocky pixelation)."""
     img = Image.open(src_path).convert("RGB")
-    # Center square crop if non-square
     w, h = img.size
     if w != h:
         side = min(w, h)
         img = img.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2))
-    img = ImageEnhance.Contrast(img).enhance(1.08)
-    img = ImageEnhance.Color(img).enhance(1.12)
-    small = img.resize((grid, grid), Image.Resampling.LANCZOS)
-    q = small.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
-    up = q.resize((out_size, out_size), Image.Resampling.NEAREST)
-    # Crisp 4px dark inner bezel + subtle warm top-left highlight pixel edge
-    d = ImageDraw.Draw(up)
-    d.rectangle([0, 0, out_size - 1, out_size - 1], outline=(24, 32, 44), width=4)
+    img = img.resize((out_size, out_size), Image.Resampling.LANCZOS)
+    img = ImageEnhance.Color(img).enhance(1.16)
+    img = ImageEnhance.Contrast(img).enhance(1.06)
+    img = img.filter(ImageFilter.UnsharpMask(radius=1.0, percent=85, threshold=2))
+
+    # Crisp warm sepia ink double frame matching the illustrated parchment HUD
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, out_size - 1, out_size - 1], outline=(78, 56, 44), width=6)
+    d.rectangle([6, 6, out_size - 7, out_size - 7], outline=(244, 232, 206), width=2)
     dst_path.parent.mkdir(parents=True, exist_ok=True)
-    up.save(dst_path, "PNG")
+    img.save(dst_path, "PNG")
 
 
 def stage_portraits() -> None:
     PORTRAIT_DIR.mkdir(parents=True, exist_ok=True)
-    # Logo first
     nb_logo = RAW_DIR / "logo.png"
-    rendered_logo = RAW_DIR / "rendered_logo.png"
+    rnd_logo = RAW_DIR / "rendered_logo.png"
     if nb_logo.exists():
-        quantize_pixel_portrait(nb_logo, LOGO_OUT, grid=64, out_size=256, colors=64)
+        polish_ghibli_portrait(nb_logo, LOGO_OUT, 256)
         print(f"[logo] Built {LOGO_OUT.name} from Nano Banana source")
-    elif rendered_logo.exists():
-        quantize_pixel_portrait(rendered_logo, LOGO_OUT, grid=64, out_size=256, colors=64)
-        print(f"[logo] Built {LOGO_OUT.name} from Blender Cycles render")
+    elif rnd_logo.exists():
+        polish_ghibli_portrait(rnd_logo, LOGO_OUT, 256)
+        print(f"[logo] Built {LOGO_OUT.name} from Ghibli Blender Cycles diorama")
     else:
-        print("[logo] WARNING: no source logo found", file=sys.stderr)
+        print("[logo] WARNING: missing logo source", file=sys.stderr)
 
     count = 0
     for role in DEFAULT_ROLES:
@@ -599,25 +513,24 @@ def stage_portraits() -> None:
         rnd_src = RAW_DIR / f"rendered_{role}.png"
         dst = PORTRAIT_DIR / f"{role}.png"
         if nb_src.exists():
-            quantize_pixel_portrait(nb_src, dst, grid=64, out_size=256, colors=48)
+            polish_ghibli_portrait(nb_src, dst, 256)
             src_label = "nanobanana"
         elif rnd_src.exists():
-            quantize_pixel_portrait(rnd_src, dst, grid=56, out_size=256, colors=44)
-            src_label = "blender_cycles"
+            polish_ghibli_portrait(rnd_src, dst, 256)
+            src_label = "ghibli_cycles"
         else:
             print(f"[portrait] MISSING source for {role}", file=sys.stderr)
             continue
         count += 1
         print(f"[portrait] {role}.png ({src_label})")
-    print(f"[portrait] Built {count}/{len(DEFAULT_ROLES)} crisp HD-2D portraits")
+    print(f"[portrait] Built {count}/{len(DEFAULT_ROLES)} illustrated Studio Ghibli portraits")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--uv", action="store_true", help="Generate palettes & UV texture atlases")
-    parser.add_argument("--portraits", action="store_true", help="Generate quantized HUD portraits & logo")
+    parser.add_argument("--uv", action="store_true")
+    parser.add_argument("--portraits", action="store_true")
     args = parser.parse_args()
-
     if not args.uv and not args.portraits:
         stage_uv()
         if (RAW_DIR / "rendered_pm.png").exists() or (RAW_DIR / "pm.png").exists():

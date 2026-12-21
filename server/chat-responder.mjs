@@ -54,6 +54,11 @@ export function buildInstantReply(agent, storeState, userMessage, directiveQueue
     return `No blockers on my end! Everything in \`${agent.activeFile}\` is flowing smoothly. I've completed ${agent.stepsCount} step(s) so far (${formatStories(assignedStories)}).`;
   }
 
+  if (/\b(usage|token|cost|spend|price|budget|billing)\b/i.test(lower)) {
+    const u = agent.usage || {};
+    return `Here's my live usage ledger on **${agent.llmModel}**: **${(u.totalTokens || 0).toLocaleString()}** total tokens (${(u.inputTokens || 0).toLocaleString()} in / ${(u.outputTokens || 0).toLocaleString()} out / ${(u.cacheReadTokens || 0).toLocaleString()} cached), **${u.toolCalls || 0}** tool calls, **$${(u.estimatedCostUsd || 0).toFixed(4)}** estimated cost, and **${u.idleZeroTokenSeconds || 0}s** spent idling at zero tokens!`;
+  }
+
   if (/\b(diff|code|screen|terminal|file|show)\b/i.test(lower)) {
     return `My ${agent.screenType.toUpperCase()} monitor is currently showing \`${agent.screenTitle}\`. Top lines: \`${screenPreview || 'Ready for input'}\`. You can flip to the **Live Screen** tab right here to inspect the full view!`;
   }
@@ -72,14 +77,15 @@ export function buildInstantReply(agent, storeState, userMessage, directiveQueue
   }
 
   const lastLog = recent[0]?.text ? ` Most recently: ${recent[0].text}.` : '';
+  const coName = storeState.companies?.[agent.companyId]?.name || 'Main Product HQ';
   const zoneLabel =
     agent.targetZone === 'war_room'
-      ? 'in the Glass War Room'
+      ? `in the ${coName} War Room`
       : agent.targetZone === 'lounge'
-        ? 'in the Espresso Lounge (idle / zero token cost)'
-        : `at my ${agent.department} desk`;
+        ? `in the ${coName} Lounge (idle / zero token cost)`
+        : `at my desk inside **${coName}**`;
 
-  return `Hey! I'm **${agent.name}** (${agent.title}), currently ${zoneLabel}. Right now I'm **${agent.currentActivity}** inside \`${agent.activeFile}\` (${agent.stepsCount} steps logged, running on ${agent.llmModel}).${lastLog} Ask about my diff/criteria or toggle **"Send as Live Swarm Task"** to assign me new work directly!`;
+  return `Hey! I'm **${agent.name}** (${agent.title}), currently ${zoneLabel}. Right now I'm **${agent.currentActivity}** inside \`${agent.activeFile}\` (${agent.stepsCount} steps logged, running on ${agent.llmModel}).${lastLog} Ask about my diff, criteria, or token usage — or toggle **"Send as Live Swarm Task"** to assign me new work directly!`;
 }
 
 export async function optionalGeminiEnhance(agent, storeState, userMessage, fallbackReply) {

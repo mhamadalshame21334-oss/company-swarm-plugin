@@ -23,7 +23,11 @@ This skill orchestrates two tool families together:
    - `company_update_agent`: Moves a character between zones (`desk`, `war_room`, `lounge`, `handoff`), sets status (`working`, `thinking`, `war_room`, `handoff`, `waiting`, `error`), spoken first-person status, active file, and live 3D monitor contents.
    - `company_poll_direct_messages`: Reads queued 1-on-1 private desk instructions the user typed directly to any agent in the 3D office.
    - `company_reply_direct_message`: Sends a real agent's completed response back to the user's private 1-on-1 desk chat thread.
-   - `company_get_office_snapshot`: Reads the compact current office roster, stories, and pending inbox count.
+   - `company_get_office_snapshot`: Reads the compact current office roster, companies, stories, and pending inbox count.
+   - `company_hire_agent`: Deploys a new agent onto a free desk inside Main Product HQ or any third-party company building.
+   - `company_fire_agent`: Dismisses an agent while archiving their final token & cost usage into the ledger.
+   - `company_create_building`: Constructs a new company building on the 3D city-block campus (`ui_ux_agency`, `security_firm`, `marketing_studio`, `ai_research_lab`, `devops_ops`, or `custom`).
+   - `company_get_usage_report`: Returns per-agent and per-building token usage, tool calls, zero-token idle time, and estimated USD cost.
 
 Read [references/roles.md](./references/roles.md) for tailored system briefs and acceptance templates for every company role.
 

@@ -3,531 +3,649 @@
     "display_name": "Elena",
     "title": "Product Manager",
     "skin": [
-      232,
-      188,
-      152
+      242,
+      206,
+      178
     ],
     "hair": [
-      72,
-      46,
-      32
+      92,
+      58,
+      40
     ],
     "primary": [
-      217,
-      138,
-      43
+      214,
+      142,
+      62
     ],
     "secondary": [
-      244,
-      236,
-      218
+      248,
+      240,
+      224
     ],
     "pants": [
-      49,
-      55,
+      78,
+      72,
       68
     ],
     "shoes": [
-      42,
-      34,
-      30
+      94,
+      62,
+      42
     ],
     "accent": [
-      56,
-      189,
-      248
+      64,
+      152,
+      168
     ],
     "dark_trim": [
-      32,
-      38,
-      48
+      68,
+      46,
+      36
     ],
     "prop_light": [
-      224,
       242,
-      254
+      236,
+      220
     ],
     "eyes": [
-      38,
-      44,
-      58
+      52,
+      42,
+      38
     ],
     "glasses": false,
     "visor": false,
     "style": "blazer",
-    "source": "ubuntu_curated",
+    "source": "ghibli_blender",
     "uv_atlas": "public/assets/textures/pm_uv.png"
   },
   "po": {
     "display_name": "Maya",
     "title": "Product Owner",
     "skin": [
-      198,
-      146,
-      108
+      224,
+      180,
+      148
     ],
     "hair": [
-      128,
-      56,
-      36
+      142,
+      72,
+      48
     ],
     "primary": [
-      28,
-      138,
+      68,
+      134,
       96
     ],
     "secondary": [
-      241,
-      245,
-      240
+      248,
+      244,
+      232
     ],
     "pants": [
-      56,
-      62,
+      74,
+      78,
       72
     ],
     "shoes": [
-      78,
-      52,
-      38
+      108,
+      72,
+      50
     ],
     "accent": [
-      245,
-      190,
-      72
+      224,
+      168,
+      68
     ],
     "dark_trim": [
-      22,
-      82,
+      48,
+      74,
       58
     ],
     "prop_light": [
-      182,
-      140,
-      92
+      196,
+      156,
+      108
     ],
     "eyes": [
-      32,
-      38,
-      46
+      46,
+      40,
+      36
     ],
     "glasses": false,
     "visor": false,
     "style": "cardigan",
-    "source": "ubuntu_curated",
+    "source": "ghibli_blender",
     "uv_atlas": "public/assets/textures/po_uv.png"
   },
   "architect": {
     "display_name": "Marcus",
     "title": "Tech Lead / Architect",
     "skin": [
-      222,
-      178,
-      146
+      234,
+      198,
+      168
     ],
     "hair": [
-      66,
-      70,
-      78
+      84,
+      84,
+      90
     ],
     "primary": [
-      52,
-      58,
-      68
+      74,
+      84,
+      98
     ],
     "secondary": [
-      84,
-      92,
-      106
+      108,
+      118,
+      132
     ],
     "pants": [
-      38,
-      42,
-      52
+      58,
+      62,
+      70
     ],
     "shoes": [
-      30,
-      32,
-      38
+      66,
+      52,
+      42
     ],
     "accent": [
-      34,
-      211,
-      238
+      72,
+      178,
+      196
     ],
     "dark_trim": [
-      198,
-      158,
-      82
+      186,
+      146,
+      76
     ],
     "prop_light": [
-      186,
-      230,
-      253
+      222,
+      238,
+      244
     ],
     "eyes": [
-      26,
       40,
-      56
+      52,
+      66
     ],
     "glasses": true,
     "visor": false,
     "style": "turtleneck",
-    "source": "ubuntu_curated",
+    "source": "ghibli_blender",
     "uv_atlas": "public/assets/textures/architect_uv.png"
   },
   "designer": {
     "display_name": "Sora",
     "title": "UI/UX Designer",
     "skin": [
-      238,
-      198,
-      170
+      246,
+      214,
+      190
     ],
     "hair": [
-      34,
-      32,
-      42
-    ],
-    "primary": [
-      214,
-      92,
-      74
-    ],
-    "secondary": [
-      46,
-      44,
-      54
-    ],
-    "pants": [
-      62,
-      68,
-      82
-    ],
-    "shoes": [
-      232,
-      224,
-      212
-    ],
-    "accent": [
-      250,
-      204,
-      108
-    ],
-    "dark_trim": [
-      48,
+      52,
       44,
       52
     ],
+    "primary": [
+      206,
+      98,
+      76
+    ],
+    "secondary": [
+      246,
+      238,
+      224
+    ],
+    "pants": [
+      82,
+      86,
+      98
+    ],
+    "shoes": [
+      236,
+      228,
+      212
+    ],
+    "accent": [
+      238,
+      192,
+      92
+    ],
+    "dark_trim": [
+      66,
+      52,
+      54
+    ],
     "prop_light": [
       216,
-      222,
-      232
+      184,
+      142
     ],
     "eyes": [
-      42,
-      36,
+      52,
+      40,
       48
     ],
     "glasses": false,
     "visor": false,
     "style": "jacket",
-    "source": "ubuntu_curated",
+    "source": "ghibli_blender",
     "uv_atlas": "public/assets/textures/designer_uv.png"
   },
   "frontend-dev": {
     "display_name": "Leo",
     "title": "Frontend Developer",
     "skin": [
-      216,
-      168,
-      130
+      232,
+      188,
+      156
     ],
     "hair": [
-      58,
-      38,
-      28
+      78,
+      52,
+      38
     ],
     "primary": [
-      20,
-      148,
-      158
+      58,
+      138,
+      142
     ],
     "secondary": [
-      34,
-      42,
-      54
+      240,
+      236,
+      224
     ],
     "pants": [
-      48,
-      58,
-      78
+      72,
+      84,
+      102
     ],
     "shoes": [
+      234,
       228,
-      232,
-      236
+      214
     ],
     "accent": [
-      94,
-      234,
-      212
+      128,
+      206,
+      186
     ],
     "dark_trim": [
-      36,
-      42,
-      48
+      136,
+      92,
+      58
     ],
     "prop_light": [
-      56,
-      189,
-      248
+      168,
+      218,
+      226
     ],
     "eyes": [
-      30,
-      36,
-      44
+      44,
+      48,
+      52
     ],
     "glasses": false,
     "visor": false,
     "style": "hoodie",
-    "source": "ubuntu_curated",
+    "source": "ghibli_blender",
     "uv_atlas": "public/assets/textures/frontend-dev_uv.png"
   },
   "backend-dev": {
     "display_name": "Devon",
     "title": "Backend Developer",
     "skin": [
-      168,
-      118,
-      86
+      188,
+      138,
+      104
     ],
     "hair": [
-      34,
-      26,
-      22
-    ],
-    "primary": [
-      58,
-      92,
-      136
-    ],
-    "secondary": [
-      212,
-      222,
-      236
-    ],
-    "pants": [
-      46,
       48,
-      58
-    ],
-    "shoes": [
-      54,
-      40,
+      38,
       32
     ],
-    "accent": [
-      245,
-      158,
-      66
+    "primary": [
+      74,
+      104,
+      142
     ],
-    "dark_trim": [
-      32,
-      46,
+    "secondary": [
+      236,
+      234,
+      226
+    ],
+    "pants": [
+      64,
+      64,
+      70
+    ],
+    "shoes": [
+      86,
+      62,
+      44
+    ],
+    "accent": [
+      228,
+      154,
       68
     ],
+    "dark_trim": [
+      52,
+      64,
+      84
+    ],
     "prop_light": [
-      238,
-      228,
+      242,
+      232,
       214
     ],
     "eyes": [
-      26,
-      28,
-      34
+      38,
+      36,
+      36
     ],
     "glasses": false,
     "visor": false,
     "style": "shirt",
-    "source": "ubuntu_curated",
+    "source": "ghibli_blender",
     "uv_atlas": "public/assets/textures/backend-dev_uv.png"
   },
   "worker": {
     "display_name": "Sam",
     "title": "General Worker",
     "skin": [
-      226,
-      180,
-      142
+      236,
+      198,
+      166
     ],
     "hair": [
-      96,
-      64,
-      38
+      112,
+      74,
+      46
     ],
     "primary": [
-      138,
-      140,
-      64
+      136,
+      142,
+      74
     ],
     "secondary": [
-      52,
-      56,
-      62
+      238,
+      230,
+      212
     ],
     "pants": [
-      78,
-      70,
-      58
-    ],
-    "shoes": [
-      62,
-      48,
-      34
-    ],
-    "accent": [
-      218,
-      168,
+      96,
+      84,
       68
     ],
+    "shoes": [
+      84,
+      60,
+      42
+    ],
+    "accent": [
+      216,
+      168,
+      72
+    ],
     "dark_trim": [
-      66,
-      62,
-      40
+      78,
+      72,
+      46
     ],
     "prop_light": [
-      196,
-      198,
-      202
+      212,
+      206,
+      192
     ],
     "eyes": [
-      34,
-      40,
-      44
+      46,
+      44,
+      38
     ],
     "glasses": false,
     "visor": false,
     "style": "vest",
-    "source": "ubuntu_curated",
+    "source": "ghibli_blender",
     "uv_atlas": "public/assets/textures/worker_uv.png"
   },
   "qa-verifier": {
     "display_name": "Nora",
     "title": "QA Verifier",
     "skin": [
-      210,
-      164,
-      132
+      228,
+      188,
+      160
     ],
     "hair": [
-      40,
-      36,
-      44
+      56,
+      48,
+      56
     ],
     "primary": [
-      112,
-      128,
-      146
+      146,
+      160,
+      166
     ],
     "secondary": [
-      236,
-      242,
-      246
+      248,
+      244,
+      234
     ],
     "pants": [
-      42,
-      48,
-      58
+      68,
+      74,
+      82
     ],
     "shoes": [
-      36,
-      42,
-      52
-    ],
-    "accent": [
-      34,
-      197,
-      94
-    ],
-    "dark_trim": [
-      245,
-      168,
+      62,
+      54,
       48
     ],
+    "accent": [
+      62,
+      168,
+      108
+    ],
+    "dark_trim": [
+      226,
+      158,
+      58
+    ],
     "prop_light": [
-      134,
-      239,
-      172
+      182,
+      232,
+      194
     ],
     "eyes": [
-      28,
-      38,
-      44
+      40,
+      48,
+      52
     ],
     "glasses": false,
     "visor": true,
     "style": "labcoat",
-    "source": "ubuntu_curated",
+    "source": "ghibli_blender",
     "uv_atlas": "public/assets/textures/qa-verifier_uv.png"
   },
   "overflow-dev": {
-    "display_name": "Bot-Dev",
-    "title": "Elastic Swarm Developer",
+    "display_name": "Ponyo-Dev",
+    "title": "Swarm Developer",
     "skin": [
-      224,
-      186,
-      156
+      240,
+      204,
+      178
     ],
     "hair": [
-      48,
-      56,
-      72
+      68,
+      74,
+      92
     ],
     "primary": [
-      42,
-      132,
-      198
+      78,
+      146,
+      186
     ],
     "secondary": [
-      232,
+      246,
       244,
-      252
+      236
     ],
     "pants": [
-      44,
-      52,
-      68
+      68,
+      76,
+      92
     ],
     "shoes": [
-      216,
-      228,
-      238
+      232,
+      226,
+      214
     ],
     "accent": [
-      125,
-      211,
-      252
+      242,
+      198,
+      108
     ],
     "dark_trim": [
-      28,
-      44,
-      62
+      58,
+      86,
+      112
     ],
     "prop_light": [
-      186,
-      230,
-      253
+      216,
+      236,
+      248
     ],
     "eyes": [
-      24,
-      38,
-      56
+      40,
+      52,
+      68
     ],
     "glasses": false,
     "visor": false,
     "style": "hoodie",
-    "source": "ubuntu_curated",
+    "source": "ghibli_blender",
     "uv_atlas": "public/assets/textures/overflow-dev_uv.png"
+  },
+  "agency-creative": {
+    "display_name": "Kiki",
+    "title": "Agency Creative Director",
+    "skin": [
+      244,
+      212,
+      186
+    ],
+    "hair": [
+      96,
+      56,
+      44
+    ],
+    "primary": [
+      108,
+      146,
+      108
+    ],
+    "secondary": [
+      206,
+      96,
+      74
+    ],
+    "pants": [
+      78,
+      74,
+      68
+    ],
+    "shoes": [
+      112,
+      74,
+      48
+    ],
+    "accent": [
+      244,
+      198,
+      106
+    ],
+    "dark_trim": [
+      228,
+      216,
+      194
+    ],
+    "prop_light": [
+      236,
+      222,
+      194
+    ],
+    "eyes": [
+      48,
+      42,
+      38
+    ],
+    "glasses": false,
+    "visor": false,
+    "style": "smock",
+    "source": "ghibli_blender",
+    "uv_atlas": "public/assets/textures/agency-creative_uv.png"
+  },
+  "specialist": {
+    "display_name": "Haku",
+    "title": "Atelier Specialist",
+    "skin": [
+      236,
+      200,
+      172
+    ],
+    "hair": [
+      58,
+      66,
+      76
+    ],
+    "primary": [
+      66,
+      96,
+      128
+    ],
+    "secondary": [
+      224,
+      168,
+      74
+    ],
+    "pants": [
+      64,
+      62,
+      66
+    ],
+    "shoes": [
+      92,
+      64,
+      44
+    ],
+    "accent": [
+      236,
+      182,
+      78
+    ],
+    "dark_trim": [
+      128,
+      86,
+      50
+    ],
+    "prop_light": [
+      244,
+      236,
+      218
+    ],
+    "eyes": [
+      38,
+      52,
+      62
+    ],
+    "glasses": false,
+    "visor": false,
+    "style": "coat",
+    "source": "ghibli_blender",
+    "uv_atlas": "public/assets/textures/specialist_uv.png"
   }
 }
