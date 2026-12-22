@@ -18,7 +18,7 @@ test('v2.0 plugin manifests, cross-platform adapters, SKILL.md (12 MCP tools), a
   const pluginJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugin.json'), 'utf8'));
   assert.equal(pluginJson.name, 'company');
   assert.equal(pluginJson.version, '2.0.0');
-  assert.ok(pluginJson.skills.includes('./skills') && pluginJson.rules.includes('./rules'));
+  assert.ok(pluginJson.skills.includes('./platforms/universal') && pluginJson.rules.includes('./rules'));
 
   const claudePlugin = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin/plugin.json'), 'utf8'));
   assert.equal(claudePlugin.name, 'company');
@@ -31,7 +31,7 @@ test('v2.0 plugin manifests, cross-platform adapters, SKILL.md (12 MCP tools), a
   assert.ok(fs.existsSync(path.join(ROOT, '.windsurf/rules/company.md')));
   assert.ok(fs.existsSync(path.join(ROOT, 'platforms/remote-mcp-guide.md')));
 
-  const skillMd = fs.readFileSync(path.join(ROOT, 'skills', 'company', 'SKILL.md'), 'utf8');
+  const skillMd = fs.readFileSync(path.join(ROOT, 'platforms', 'universal', 'company', 'SKILL.md'), 'utf8');
   assert.match(skillMd, /^---\s*\nname:\s*company\b/);
   for (const tool of ['company_hire_agent', 'company_create_building', 'company_get_usage_report', 'company_recommend_staffing', 'company_apply_staffing']) {
     assert.ok(skillMd.includes(tool), `SKILL.md missing ${tool}`);

@@ -26,7 +26,7 @@
   "repository": "https://github.com/mhamadalshame21334-oss/company-swarm-plugin",
   "license": "MIT",
   "skills": [
-    "./skills"
+    "./platforms/universal"
   ],
   "rules": [
     "./rules"

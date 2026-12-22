@@ -1,8 +1,13 @@
 {
   "mcpServers": {
-    "company-office": {
+    "village": {
       "command": "node",
-      "args": ["./mcp/company-mcp.mjs"]
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/mcp/village-mcp.mjs"
+      ],
+      "env": {
+        "COMPANY_HOME": "${CLAUDE_PLUGIN_DATA}"
+      }
     }
   }
 }

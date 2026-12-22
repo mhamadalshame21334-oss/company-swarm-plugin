@@ -1,0 +1,14 @@
+{
+  "name": "company-village",
+  "description": "The company village for Claude Code",
+  "owner": {
+    "name": "mhamadalshame21334-oss"
+  },
+  "plugins": [
+    {
+      "name": "company",
+      "source": "./",
+      "description": "A cozy 3D village where a team of AI workers builds your idea, on your own Claude plan. No API key."
+    }
+  ]
+}
