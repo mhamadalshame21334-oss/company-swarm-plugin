@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Company village preview</title>
+<meta name="claude:search" content="A cozy 3D village where a person types what they want to build, answers three easy questions, sees a short plan and watches a small team of AI workers start. A clickable preview in English and Arabic, with tiled cottages, chibi workers and a storybook look, like a village-building game.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;700&family=Readex+Pro:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="./village.css">
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js", "three/addons/": "../vendor/" } }</script>
+</head>
+<body>
+<canvas id="scene" aria-label="3D village"></canvas>
+<div id="tags"></div>
+<button id="lang" type="button">العربية</button>
+<main id="panel" aria-live="polite"></main>
+<p id="wait"><span id="wait-text">Opening the village…</span></p>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
