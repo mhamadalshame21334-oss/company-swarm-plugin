@@ -1,0 +1,65 @@
+name: Build & Publish Release Bundles
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v2.0.0)"
+        required: false
+        default: "v2.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Package .zip release bundles
+        run: |
+          node scripts/package-release.mjs
+          python3 -m zipfile -t dist/company-swarm-plugin-*.zip
+          python3 -m zipfile -t dist/company-skill-pack-*.zip
+
+      - name: Publish GitHub Release with .zip assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          TAG="${INPUT_TAG:-${GITHUB_REF_NAME:-v2.0.0}}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.zip --clobber
+          else
+            NOTES_FILE="$(mktemp)"
+            cat <<EOF > "$NOTES_FILE"
+          ## What's New in $TAG
+
+          - **6-Plot Studio Ghibli Campus & 4 Default Departments (15 Agents)**
+            - Software Development HQ (Plot 0): shared Product Manager (Elena) & Product Owner (Maya), Architect, Frontend, Backend, QA
+            - UI/UX Design Studio (Plot 1): UI/UX Lead, Brand & Visual Designer, Motion & Prototype Designer
+            - Game Development Studio (Plot 2): Game Designer, Gameplay Programmer, 3D & Level Artist
+            - Video Development Studio (Plot 3): Video Director & Scriptwriter, Motion & VFX Editor, Sound & Post Producer
+            - Plots 4 & 5 remain open for custom / third-party departments via + Bldg
+          - **Smart Grill-Me Staffer**: Interactive pre-flight interview in both the /company AI Skill and 3D Campus UI with editable department/agent checkboxes, model tiers, cost tier preview, and live campus sync.
+          - **Visible Quick-Fire & Team Manager**: Inline two-click Fire button on every Roster row, bulk fire checkboxes, move-agent-between-buildings dropdown, Close Dept button, and archived usage tracking.
+          - **12-Tool Stdio + Remote Cloud HTTP/SSE MCP**: Added /mcp (Streamable HTTP) and /sse (legacy SSE) with optional COMPANY_MCP_TOKEN Bearer auth, plus company_recommend_staffing and company_apply_staffing.
+          - **Multi-Platform Adapters & Installers**: Native support for Antigravity, Claude Code, Claude Desktop, Cursor, Windsurf, and OpenAI Codex / ChatGPT via install.sh --platform and install.ps1 -Platform.
+
+          ### Downloads
+          - company-swarm-plugin-$TAG.zip — Full runnable 3D campus, 11 Ghibli chibi GLBs + companions, 12-tool MCP server, adapters & installers.
+          - company-skill-pack-$TAG.zip — Lightweight universal skill, rules, and MCP config pack.
+          EOF
+            gh release create "$TAG" dist/*.zip \
+              --title "$TAG — 4-Department Ghibli Campus, Smart Staffer & Multi-Platform MCP Plugin" \
+              --notes-file "$NOTES_FILE"
+          fi
