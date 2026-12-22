@@ -1,7 +1,7 @@
 // The hilltop observatory at night: a round tower, open at the front like a doll's house.
 // Numbers are positions in the picture; the tower itself is worked out from them.
 export const EYE = { f: 5000, horizon: -280, height: 9.5 }; export const BACK = true;
-export function plan({ pick, thing, on, spot, V, down, slab, box, far, chain, put, stood }) {
+export function plan({ pick, thing, V, down, slab, box, far, chain, put, stood }) {
   const wood = '#a06c3c'; const dark = '#7a4c2a'; const stone = '#9d9aa3'; const plaster = '#bfa27c'; const blue = '#4a5f96';
   const K = 9.5 / 935; const Z = -5000 * K; const R = 3.35; const OUT = 3.76;
   // a point of the round tower. a: 0 is straight back, -90 left, 90 right, 180 front
@@ -45,9 +45,8 @@ export function plan({ pick, thing, on, spot, V, down, slab, box, far, chain, pu
   const back = K * 1.052; for (const id of ['lanA', 'lanB', 'lanC', 'lanD']) thing(id, back, { round: 7, cross: 0.9 }); for (const id of ['mapA', 'mapB', 'mapC', 'mapD']) thing(id, K * 0.996, { round: 2 }); thing('big', back, { round: 3 });
   for (const id of ['herbA', 'herbB', 'herbC']) thing(id, K * 1.01, { round: 6, cross: 0.8 }); thing('plantU', K * 1.045, { round: 7, cross: 0.9 }); thing('plantL', K * 1.02, { round: 6, cross: 0.8 }); thing('plantR', K * 1.02, { round: 10 }); thing('boxes', K * 1.03, { round: 9 });
   const g = { round: 10, cross: 0.8 }; stood('scrolls', 650, g); stood('basket', 640, g); put('lantern', 632, 0.5, g); put('globe', 645, 0.5, { round: 16 }); put('cup', 655, 0.5, { round: 6 }); stood('stackA', 674, { round: 12, cross: 0.9 }); stood('stackB', 708, { round: 14, cross: 0.9 });
-  stood('ladder', 658, { round: 4 }); stood('ladder2', 666, { round: 4 }); stood('stove', 654, { round: 20 });
+  stood('ladder2', 666, { round: 4 }); stood('stove', 654, { round: 20 });
   const tree = { round: 22, cross: 0.9 }; stood('treeL', 668, tree); stood('treeR', 656, tree); stood('treeS', 632, tree); stood('treeT', 628, tree); stood('bushR', 660, tree); stood('bushL', 698, tree); stood('rockL', 688, { round: 12 }); stood('rockR', 702, { round: 12 });
-  void spot;
 }
 
 // Life on the ground floor, in picture points. face: the point somebody looks at.
@@ -58,5 +57,5 @@ export const LIFE = {
   desks: [{ at: [548, 664], turn: 25 }, { at: [858, 676], turn: -25 }, { at: [650, 700], turn: 10 }, { at: [470, 672], turn: 40 }, { at: [800, 628], turn: -20 }, { at: [600, 628], turn: 15 }],
   rest: [{ at: [560, 690], face: [560, 740], pose: 'read', carry: 'book' }, { at: [880, 654], face: [930, 640], pose: 'drink', carry: 'cup' }, { at: [640, 618], face: [640, 580], pose: 'read', carry: 'book' }, { at: [790, 690], face: [760, 740], pose: 'drink', carry: 'cup' }],
   front: [[580, 700], [660, 706], [740, 704], [810, 698]], meet: [672, 690], screens: {},
-  board: { on: [[598, 338], [748, 338], [748, 408], [598, 408]], k: 0.0106 }, wood: '#a06c3c',
+  board: { on: [[604, 352], [742, 352], [742, 410], [604, 410]], k: 0.0106 }, wood: '#a06c3c',
 };

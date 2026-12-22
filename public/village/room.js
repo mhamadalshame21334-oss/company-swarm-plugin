@@ -25,7 +25,7 @@ const GRADE = `uniform vec3 tint; uniform float night; uniform float glow;
 function painted(front, colour, grain, eye, { fold = null, plain = false } = {}) {
   return new THREE.ShaderMaterial({
     side: THREE.FrontSide,
-    uniforms: { ...shared, map: { value: front }, base: { value: new THREE.Color(colour) }, grain: { value: grain }, lens: { value: eye.v }, sheet: { value: eye.size }, fold: { value: new THREE.Vector2(...(fold || [0, 0])) }, plain: { value: plain ? 1 : 0 } },
+    uniforms: { ...shared, map: { value: front }, base: { value: new THREE.Color().setStyle(colour, THREE.LinearSRGBColorSpace) }, grain: { value: grain }, lens: { value: eye.v }, sheet: { value: eye.size }, fold: { value: new THREE.Vector2(...(fold || [0, 0])) }, plain: { value: plain ? 1 : 0 } },
     vertexShader: `attribute vec2 size; varying vec3 p; varying vec3 n; varying vec2 q; varying vec2 s;
       void main() { p = position; n = normal; q = uv; s = size; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform sampler2D map; uniform vec3 base; uniform float grain; uniform vec4 lens; uniform vec2 sheet; uniform vec2 fold; uniform float plain; varying vec3 p; varying vec3 n; varying vec2 q; varying vec2 s; ${GRADE}
@@ -132,6 +132,8 @@ export function puff({ image, x = 0, y = 0, w, h, sheet = [image.width, image.he
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('back', new THREE.Float32BufferAttribute(side, 1)); g.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3)); g.setIndex(idx);
   return g;
 }
+// where the top of a thing is, sideways from its middle
+const middle = (g) => { const p = g.attributes.position; let high = 0; for (const i of g.index.array) high = Math.max(high, p.getY(i)); let x = 0; let n = 0; for (const i of g.index.array) if (p.getY(i) > high * 0.8) { x += p.getX(i); n += 1; } return n ? x / n : 0; };
 export function cutout(map, rear = map) {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { ...shared, map: { value: map }, rear: { value: rear }, ring: { value: 0 }, bob: { value: 0 }, sway: { value: 0 }, tall: { value: 100 }, tuck: { value: new THREE.Vector2() } },
@@ -187,7 +189,8 @@ export async function buildRoom(name, base = './room/') {
     const foot = spot(x + w / 2, y + h, k); if (foot.y < 0.2) stand.push({ x: foot.x, z: foot.z, r: Math.min(0.32, (w * k) / 3), id });
     // things grow along the painter's line of sight, so from the front they match the picture exactly
     const m = new THREE.Mesh(g, skin); m.position.copy(foot); m.scale.set(k, k, k); group.add(m);
-    if (cross) { const t = new THREE.Mesh(g, skin); t.position.copy(foot); t.scale.set(k * cross, k * 0.98, k); t.rotation.y = Math.PI / 2; group.add(t); }
+    if (cross) { const t = new THREE.Mesh(g, skin); const off = (middle(g) || 0) * k; t.position.copy(foot).add(new THREE.Vector3(off, 0, off * cross)); // both halves share the same stem
+      t.scale.set(k * cross, k * 0.98, k); t.rotation.y = Math.PI / 2; group.add(t); }
     return m;
   };
   // little helpers every room needs

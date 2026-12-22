@@ -5,7 +5,7 @@ import { makePerson, makeDesk, makeLaptop } from './people.js';
 import { buildRoom, lamps, paint, setLight, texture } from './room.js';
 import { glass, makeScreen } from './screens.js';
 
-export const ROOMS = ['office', 'bakery', 'green', 'station', 'tower']; // places that are built in real 3D so far
+export const ROOMS = ['office', 'bakery', 'green', 'station', 'tower', 'cottage']; // places that are built in real 3D so far
 const rad = THREE.MathUtils.degToRad;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const DOES = { working: 'desk', blocked: 'ask', war_room: 'meet', waiting: 'rest', idle: 'rest', done: 'rest' };

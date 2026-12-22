@@ -3,7 +3,7 @@ export const EYE = { f: 1000, horizon: 440, height: 1.5 }; export const BACK = t
 export function plan({ pick, thing, on, spot, V, wallOf, down, flat, far, chain, stood, kAt }) {
   const wood = '#8a5a34'; const dark = '#5b3a24'; const stone = '#9a9287'; const plaster = '#c9a87c';
   far('back', -48, {}, -14, 60, 90, '#6d7a45');
-  const floorP = pick('shell', '#c9ac8a'); const s = pick('shell', plaster, 0); const b = pick('front', dark); const D = pick('solid', wood);
+  const floorP = pick('shell', '#c99a68'); const s = pick('shell', plaster, 0); const b = pick('front', dark); const D = pick('solid', wood);
   // platform, its stone edge, and the ground with the tracks below
   const wall = [[903, 526], [1344, 651]]; const wr = wallOf(...wall);
   const deck = [on(190, 763), on(577, 478), on(700, 478), on(905, 527), on(1500, 695)]; const near = [on(1500, 1250), on(-260, 1086)];
