@@ -5,7 +5,7 @@ import { makePerson, makeDesk, makeLaptop } from './people.js';
 import { buildRoom, lamps, paint, setLight, texture } from './room.js';
 import { glass, makeScreen } from './screens.js';
 
-export const ROOMS = ['office', 'bakery']; // places that are built in real 3D so far
+export const ROOMS = ['office', 'bakery', 'green', 'station', 'tower']; // places that are built in real 3D so far
 const rad = THREE.MathUtils.degToRad;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const DOES = { working: 'desk', blocked: 'ask', war_room: 'meet', waiting: 'rest', idle: 'rest', done: 'rest' };
@@ -109,14 +109,14 @@ export function createRoomView(canvas, renderer) {
     lean.x += (lean.tx - lean.x) * Math.min(1, dt * 3); lean.y += (lean.ty - lean.y) * Math.min(1, dt * 3);
     want.copy(MID); if (f) want.copy(f.d.pos).setY((f.d.seat ? f.d.seat * 0.5 : 0) + f.high * 0.5);
     else { const closer = clamp((REST.far - goal.far) / REST.far, 0, 1); want.y += closer * 0.2; }
-    now.at.lerp(want, k); now.turn += (goal.turn - now.turn) * k; now.high += ((f ? now.at.y + 0.55 + (goal.high - REST.high) * 0.5 : goal.high) - now.high) * k; now.far += ((f ? ((cw < ch ? 4.4 : 3.3) * eye.f) / 820 : goal.far) - now.far) * k;
+    now.at.lerp(want, k); now.turn += (goal.turn - now.turn) * k; now.high += ((f ? now.at.y + (0.55 * eye.f) / 820 + (goal.high - REST.high) * 0.5 : goal.high) - now.high) * k; now.far += ((f ? ((cw < ch ? 4.4 : 3.3) * eye.f) / 820 : goal.far) - now.far) * k;
     const sway = calm ? 0 : Math.sin(clock * 0.21) * 1.3; const turn = rad(now.turn + sway + lean.x * 2.2);
     const high = now.high + lean.y * 0.12;
     camera.position.set(now.at.x + Math.sin(turn) * now.far, high, now.at.z + Math.cos(turn) * now.far); camera.rotation.set(0, turn, 0); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     // Like the painter, keep upright lines upright: slide the picture instead of tilting the head
     const F = eye.f * size; const gx = f ? ((pad.left || 0) - (pad.right || 0)) / 2 : 0; const gy = f ? ((pad.top || 0) - (pad.bottom || 0)) / 2 : 24 * size;
     now.x += (gx - now.x) * k; now.y += (gy - now.y) * k;
-    const horizon = ch / 2 + now.y - (F * (high - now.at.y)) / now.far; const n = 0.25; const z = 60; const m = camera.projectionMatrix.elements;
+    const horizon = ch / 2 + now.y - (F * (high - now.at.y)) / now.far; const n = Math.max(0.25, now.far * 0.1); const z = now.far * 1.6 + 60; const m = camera.projectionMatrix.elements;
     m.fill(0); m[0] = (2 * F) / cw; m[5] = (2 * F) / ch; m[8] = -(2 * now.x) / cw; m[9] = -(1 - (2 * horizon) / ch); m[10] = -(z + n) / (z - n); m[11] = -1; m[14] = (-2 * z * n) / (z - n);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); return turn;
   }
@@ -162,7 +162,7 @@ export function createRoomView(canvas, renderer) {
     visit(from, to, carry) { const a = people[from]; const b = people[to]; if (a && b) a.d.visitTo(b.d, carry); },
     cheer() { actors.forEach((a) => { a.d.want = 'cheer'; a.d.until = clock + Math.random() * 0.8; }); },
     look(x, y) { lean.tx = clamp(x, -1, 1); lean.ty = clamp(y, -1, 1); },
-    drag(dx, dy) { goal.turn = clamp(goal.turn - dx * 0.16, -sides, sides); goal.high = clamp(goal.high + dy * 0.012, 1.1, REST.high + 2.4); },
+    drag(dx, dy) { goal.turn = clamp(goal.turn - dx * 0.16, -sides, sides); goal.high = clamp(goal.high + (dy * 0.012 * REST.far) / 8.2, Math.min(1.1, REST.high), REST.high + (2.4 * REST.far) / 8.2); },
     turn(d) { goal.turn = clamp(goal.turn + d, -sides, sides); },
     zoom(by) { goal.far = clamp(goal.far * by, REST.far * 0.37, REST.far * 1.17); },
     rest() { Object.assign(goal, REST); },

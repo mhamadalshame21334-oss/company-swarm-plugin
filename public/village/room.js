@@ -44,6 +44,7 @@ function painted(front, colour, grain, eye, { fold = null, plain = false } = {})
         vec3 own = base * light * (1.0 - grain * 0.22 * smoothstep(0.45, 0.8, streak));
         vec2 rim = min(q, s - q); float ink = 1.0 - smoothstep(0.008, 0.016, min(rim.x, rim.y));
         own = mix(own, vec3(0.24, 0.15, 0.10), ink * 0.85);
+        seen = mix(seen, own, smoothstep(0.0, 30.0, px.y - sheet.y)); // below the picture there is nothing to show
         gl_FragColor = vec4(grade(mix(own, seen, max(plain, smoothstep(0.03, 0.10, facing)))), 1.0);
       }`,
   });
@@ -137,7 +138,7 @@ export function cutout(map, rear = map) {
     vertexShader: `attribute float back; uniform vec2 tuck; varying vec2 u; varying vec2 inner; varying vec3 eye; varying float aside; varying float b; varying vec3 n; uniform float bob; uniform float sway; uniform float tall;
       void main() { u = uv; b = back; inner = uv - vec2(normal.x * (back > 0.0 ? 1.0 : -1.0), normal.y) * tuck * pow(length(normal.xy), 3.0); n = normalize(mat3(modelMatrix) * normal); vec3 p = position; float t = p.y / tall; p.y *= 1.0 + bob * t; p.x += sway * t * t * tall; vec4 w = modelMatrix * vec4(p, 1.0); eye = cameraPosition - w.xyz; aside = 1.0 - abs(dot(normalize(modelMatrix[2].xyz), normalize(eye))); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform sampler2D map; uniform sampler2D rear; uniform vec2 tuck; varying vec2 inner; varying vec3 eye; varying float aside; uniform float ring; varying vec2 u; varying float b; varying vec3 n; ${GRADE}
-      void main() { vec4 c = b > 0.0 ? texture2D(map, u) : texture2D(rear, u); float edge = clamp((c.a - 0.5) / max(fwidth(c.a), 0.001) + 0.5, 0.0, 1.0); float turned = tuck.x > 0.0 ? smoothstep(0.015, 0.09, aside) : 0.0; if (tuck.x > 0.0) edge = 1.0; if (edge < 0.02) discard;
+      void main() { vec4 c = b > 0.0 ? texture2D(map, u) : texture2D(rear, u); float edge = clamp((c.a - 0.5) / max(fwidth(c.a), 0.001) + 0.5, 0.0, 1.0); float turned = tuck.x > 0.0 ? smoothstep(0.03, 0.24, aside) : 0.0; if (tuck.x > 0.0) edge = 1.0; if (edge < 0.02) discard;
         float facing = abs(dot(normalize(n), normalize(eye)));
         if (tuck.x > 0.0) c.rgb = mix(c.rgb, mix((b > 0.0 ? texture2D(map, inner) : texture2D(rear, inner)).rgb, vec3(0.26, 0.16, 0.11), smoothstep(0.26, 0.10, facing) * 0.85), turned); // colour from further in, and an ink line where the shape turns away from you
         c.rgb *= b > 0.0 ? 1.0 : 0.9; c.rgb = mix(c.rgb, vec3(1.0, 0.86, 0.36), ring * smoothstep(0.34, 0.1, facing)); gl_FragColor = vec4(grade(c.rgb), edge); }`,
@@ -171,6 +172,7 @@ export async function texture(src) { const i = await image(src); const t = new T
 
 export async function buildRoom(name, base = './room/') {
   const [spec, front, shell, solid, things, sheet] = await Promise.all([import(`./room-${name}.js`), texture(`${base}${name}-front.webp`), texture(`${base}${name}-shell.webp`), texture(`${base}${name}-solid.webp`), texture(`${base}${name}-things.webp`), fetch(`${base}${name}.json`).then((r) => r.json())]);
+  const back = spec.BACK ? await texture(`${base}${name}-back.webp`) : null; // what lies behind the building
   const group = new THREE.Group();
   const solids = new Map(); const stand = []; // what stands in the way on the floor
   // pick(picture, colour): a pile of faces painted from one picture. shell is the empty room, solid the
@@ -188,8 +190,28 @@ export async function buildRoom(name, base = './room/') {
     if (cross) { const t = new THREE.Mesh(g, skin); t.position.copy(foot); t.scale.set(k * cross, k * 0.98, k); t.rotation.y = Math.PI / 2; group.add(t); }
     return m;
   };
-  spec.plan({ group, pick, thing, on, spot, kAt, wallOf: eye.wallOf, V: (x, y, z) => new THREE.Vector3(x, y, z) });
-  for (const { faces, which, colour, grain, more } of solids.values()) group.add(faces.mesh(painted({ shell, front, solid }[which], colour, grain, eye, more)));
+  // little helpers every room needs
+  const V = (x, y, z) => new THREE.Vector3(x, y, z); const pull = (p, n, d) => p.clone().addScaledVector(n, d);
+  const kit = {
+    down: (p, h) => V(p.x, h, p.z),
+    /** Table tops and boxes: corners as picture points, tops lie at height h. */
+    slab: (F, h, pts, t = 0.05) => F.block(pts.map(([x, y]) => on(x, y, h)), h - t, h),
+    box: (F, h, pts, h0 = 0) => F.block(pts.map(([x, y]) => on(x, y)), h0, h),
+    /** Beams and posts lying on a wall, and shelves sticking out of it. */
+    tie: (F, w, a, b, tall, deep = 0.13) => { const m = w.n.clone().multiplyScalar(deep / 2 - 0.01); F.beam(w.at(...a).add(m), w.at(...b).add(m), deep, tall); },
+    post: (F, w, x0, x1, y0, y1, deep = 0.13) => { const a = w.at(x0, y1); const b = w.at(x1, y1); F.block([a, b, pull(b, w.n, deep), pull(a, w.n, deep)], a.y, w.at(x0, y0).y); },
+    shelf: (F, w, x0, y0, x1, y1, d = 0.16) => { const a = w.at(x0, y0); const b = w.at(x1, y1); F.block([a, b, pull(b, w.n, d), pull(a, w.n, d)], Math.min(a.y, b.y) - 0.03, Math.max(a.y, b.y)); },
+    /** A piece of wall with a thickness: corners top left, top right, bottom right, bottom left. */
+    over: (F, w, q, deep) => { const f = [q[3], q[2], q[1], q[0]].map((p) => w.at(...p)); const r = f.map((p) => pull(p, w.n, -deep)); F.face(...f).face(r[1], r[0], r[3], r[2]); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; F.face(f[j], f[i], r[i], r[j]); } },
+    /** A flat surface through three points in the air: gives the point where a picture point lies on it. */
+    flat: (a, b, c) => { const m = b.clone().sub(a).cross(c.clone().sub(a)); const o = V(0, eye.height, 0); return (x, y) => { const ray = spot(x, y, 1).sub(o); return o.clone().addScaledVector(ray, a.clone().sub(o).dot(m) / ray.dot(m)); }; },
+    /** A big picture far behind the building. */
+    far: (which, z, more = {}, h0 = -14, h1 = 18, wide = 34, colour = '#9fb6a0') => pick(which, colour, 0, { plain: true, ...more }).face(V(-wide, h0, z), V(wide, h0, z), V(wide, h1, z), V(-wide, h1, z)),
+    chain: (F, pts, w, h) => pts.slice(1).forEach((p, i) => F.beam(pts[i], p, w, h)),
+    put: (id, y, h, o) => thing(id, kAt(y, h), o), stood: (id, y, o) => thing(id, kAt(y), o), hung: (id, w, x, o = {}, q = 0.985) => thing(id, w.k(x) * q, o),
+  };
+  spec.plan({ ...kit, group, pick, thing, on, spot, kAt, wallOf: eye.wallOf, V: (x, y, z) => new THREE.Vector3(x, y, z) });
+  for (const { faces, which, colour, grain, more } of solids.values()) group.add(faces.mesh(painted({ shell, front, solid, back }[which], colour, grain, eye, more)));
   group.userData = { eye, people: Array.from({ length: sheet.people?.length ?? sheet.people }), stand, life: spec.LIFE };
   return group;
 }
