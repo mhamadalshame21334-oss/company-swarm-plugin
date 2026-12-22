@@ -52,7 +52,7 @@ const readyMade = (a) => LOOKS[a.id] || Object.values(snap.companyTemplates || {
 const busyWith = (a) => (stepRow(a.currentActivity) ? stepTitle(a.currentActivity) : sim && readyMade(a) ? pair(jobRow(a), 1) : a.currentActivity) || pair(jobRow(a), 1) || '';
 const newsText = (m) => { const s = m.storyId && snap.plan?.stories?.find((x) => x.id === m.storyId); return s ? `${w.stepWord[m.step]}: ${stepTitle(s.title)}` : m.text; };
 const num = (n) => new Intl.NumberFormat(w.locale, { notation: n > 9999 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(n || 0);
-const cash = (n) => `<bdi>$${Number(n || 0).toFixed(2)}</bdi>`;
+const percent = (n) => `<bdi>${Math.round(n)}%</bdi>`;
 const statusOf = (a) => (STATUS.includes(a.status) ? a.status : a.status === 'lounge' ? 'waiting' : 'working');
 
 // ---------- people and paintings ----------
@@ -95,10 +95,14 @@ async function enter(id, quick) {
   if (moved && !quick) { canvas.classList.add('shut'); await new Promise((r) => { setTimeout(r, 330); }); if (mine !== visit) return; }
   await scene.open(paintingNow(), crowd().map((a) => ({ id: a.id })), cast);
   if (mine !== visit) return;
-  moods(); paintTags(); canvas.classList.remove('shut');
+  moods(); paintTags(); paintTurn(); canvas.classList.remove('shut');
 }
 const moods = () => scene && agents().forEach((a) => scene.mood(a.id, { working: 'work', war_room: 'talk', waiting: 'rest' }[statusOf(a)] || 'think'));
 
+function paintTurn() {
+  const el = $('turn'); el.hidden = !scene?.solid; if (el.hidden) return;
+  el.innerHTML = [['left', 'left'], ['right', 'right'], ['in', 'plus'], ['out', 'minus'], ['rest', 'home']].map(([k, i]) => `<button class="x" data-act="look-${k}" aria-label="${w.view[k]}" title="${w.view[k]}">${icon(i)}</button>`).join('');
+}
 let tagNodes = [];
 function paintTags() {
   const list = scene ? crowd().filter((a) => scene.ids().includes(a.id)) : [];
@@ -137,6 +141,7 @@ function paintTop() {
       <button class="tool" data-act="lang" lang="${lang === 'ar' ? 'en' : 'ar'}" aria-label="${w.other}"><span class="long">${w.other}</span><span class="short">${lang === 'ar' ? 'EN' : 'ع'}</span></button></div>`;
 }
 const PIX = { // little pixel icons, 9 by 9
+  left: ['M4 1h2v1h-1v1h-1v1h-1v1h1v1h1v1h1v1h-2v-1h-1v-1h-1v-1h-1v-1h1v-1h1v-1h1z'], right: ['M3 1h2v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-2v-1h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1z'], plus: ['M4 1h1v3h3v1h-3v3h-1v-3h-3v-1h3z'], minus: ['M1 4h7v1h-7z'], home: ['M4 1h1v1h1v1h1v1h1v1h-1v3h-2v-2h-1v2h-2v-3h-1v-1h1v-1h1v-1h1z'],
   play: ['M2 1h2v1h2v1h1v1h1v1h-1v1h-1v1h-2v1h-2z'], pause: ['M1 1h3v7h-3zM5 1h3v7h-3z'],
   sun: ['M3 3h3v3h-3zM4 0h1v2h-1zM4 7h1v2h-1zM0 4h2v1h-2zM7 4h2v1h-2zM1 1h1v1h-1zM7 1h1v1h-1zM1 7h1v1h-1zM7 7h1v1h-1z'],
   dusk: ['M3 3h3v1h1v2h-5v-2h1zM0 7h9v1h-9zM4 0h1v2h-1zM1 2h1v1h-1zM7 2h1v1h-1z'], moon: ['M3 1h3v1h-1v1h-1v3h1v1h3v1h-2v1h-3v-1h-1v-1h-1v-4h1v-1h1z'],
@@ -212,11 +217,13 @@ const PANELS = {
       <h3 class="group">${w.canOpen}</h3>${full ? `<p class="tip">${w.noPlot}</p>` : ''}<div class="houses">${Object.values(snap.companyTemplates || {}).filter((t) => !openT.has(t.id) || t.id === 'custom').map((t) => card(PLACE[t.archStyle], pair(BUILDINGS[t.id], 0) || t.label, pair(BUILDINGS[t.id], 1) || t.defaultPurpose, '', `<p><button class="btn small go" data-act="open-house" data-id="${esc(t.id)}" ${full ? 'disabled' : ''}>${w.openB}</button></p>`)).join('')}</div>` };
   },
   cost() {
-    const r = report(); const top = Math.max(0.0001, ...r.companies.map((c) => c.estimatedCostUsd)); const topP = Math.max(0.0001, ...r.agents.map((a) => a.estimatedCostUsd));
-    const line = (label, value, share, pic) => `<div class="line">${pic}<span><b>${esc(label)}</b><i class="meter"><i style="width:${Math.max(2, share * 100)}%"></i></i></span><em>${cash(value)}</em></div>`;
-    return { title: w.costTitle, hint: snap.mode === 'live' ? '' : w.demoHint, body: `<div class="sums"><p><b>${cash(r.totals.estimatedCostUsd)}</b>${w.total}</p><p><b>${num(r.totals.totalTokens)}</b>${w.tokens}</p><p><b>${num(r.totals.toolCalls)}</b>${w.tools}</p></div><p class="tip">${w.tokensHint}</p>
-      <h3 class="group">${w.byBuilding}</h3>${r.companies.map((c) => line(companyName(snap.companies[c.companyId] || { name: c.companyName }), c.estimatedCostUsd, c.estimatedCostUsd / top, `<img src="./art/${artOfPlace(snap.companies[c.companyId])}.webp" alt="">`)).join('')}
-      <h3 class="group">${w.byPerson}</h3>${r.agents.map((a) => line(`${nameOf(a)}${a.archived ? ` (${w.former})` : ''} · ${w.tier[tierOf(a.llmModel)]}`, a.estimatedCostUsd, a.estimatedCostUsd / topP, a.archived ? '<i class="face"></i>' : faceOf({ id: a.agentId }))).join('')}` };
+    const r = report(); const all = Math.max(1, r.totals.totalTokens); const limits = snap.planUsage || (sim ? { five: 18 + r.totals.totalTokens / 40000, week: 6 + r.totals.totalTokens / 200000 } : null);
+    const line = (label, tokens, pic) => `<div class="line">${pic}<span><b>${esc(label)}</b><i class="meter"><i style="width:${Math.max(2, (tokens / all) * 100)}%"></i></i></span><em>${percent((tokens / all) * 100)}</em></div>`;
+    const gauge = (label, n) => (n == null ? '' : `<div class="gauge"><p><b>${label}</b><em>${percent(n)}</em></p><i class="meter"><i style="width:${Math.min(100, n)}%"></i></i></div>`);
+    return { title: w.costTitle, hint: w.noKey, body: `${snap.mode === 'live' ? '' : `<p class="note">${w.demoHint}</p>`}${limits ? gauge(w.five, limits.five) + gauge(w.week, limits.week) : ''}
+      <div class="sums two"><p><b>${num(r.totals.totalTokens)}</b>${w.tokens}</p><p><b>${num(r.totals.toolCalls)}</b>${w.tools}</p></div><p class="tip">${w.tokensHint}</p>
+      <h3 class="group">${w.byBuilding}</h3>${r.companies.map((c) => line(companyName(snap.companies[c.companyId] || { name: c.companyName }), c.totalTokens, `<img src="./art/${artOfPlace(snap.companies[c.companyId])}.webp" alt="">`)).join('')}
+      <h3 class="group">${w.byPerson}</h3>${r.agents.map((a) => line(`${nameOf(a)}${a.archived ? ` (${w.former})` : ''} · ${w.tier[tierOf(a.llmModel)]}`, a.totalTokens || 0, a.archived ? '<i class="face"></i>' : faceOf({ id: a.agentId }))).join('')}` };
   },
   news() {
     const list = (snap.boardMessages || []).filter((m) => m.storyId || snap.mode === 'live').slice(0, 40);
@@ -246,7 +253,7 @@ const PANELS = {
         <button class="btn small bad" data-act="fire">${sure === a.id ? w.sure : w.letGo}</button>`;
     } else {
       const u = a.usage || {};
-      body = `<div class="sums"><p><b>${cash(u.estimatedCostUsd)}</b>${w.total}</p><p><b>${num(u.totalTokens)}</b>${w.tokens}</p><p><b>${num(u.toolCalls)}</b>${w.tools}</p></div><p class="job">${w.power}: <b>${w.tier[tierOf(a.llmModel)]}</b></p>${snap.mode === 'live' ? '' : `<p class="tip">${w.demoHint}</p>`}`;
+      body = `<div class="sums"><p><b>${percent(shareOf(a))}</b>${w.share}</p><p><b>${num(u.totalTokens)}</b>${w.tokens}</p><p><b>${num(u.toolCalls)}</b>${w.tools}</p></div><p class="job">${w.power}: <b>${w.tier[tierOf(a.llmModel)]}</b></p>${snap.mode === 'live' ? '' : `<p class="tip">${w.demoHint}</p>`}`;
     }
     return { title: nameOf(a), hint: `${jobOf(a)}. ${pair(jobRow(a), 1) || ''}`, side: true, portrait: faceOf(a, 'large'), body: `<p class="job"><em class="state ${statusOf(a)}">${w.status[statusOf(a)]}</em>${esc(busyWith(a))}</p><div class="tabs" role="tablist">${Object.entries(w.tabs).map(([k, t]) => `<button role="tab" data-act="tab" data-id="${k}" aria-selected="${tab === k}">${t}</button>`).join('')}</div>${body}`,
       foot: tab === 'chat' ? `<form class="send" data-form="chat"><input name="message" autocomplete="off" maxlength="600" placeholder="${esc(w.write(nameOf(a)))}" aria-label="${esc(w.write(nameOf(a)))}"><button class="btn go">${w.send}</button><label class="check"><input type="checkbox" name="later">${w.asTask}</label></form>` : `<button class="btn plain" data-act="enter" data-id="${esc(a.companyId)}">${w.enter}: ${esc(companyName(c))}</button>` };
@@ -257,16 +264,17 @@ function replyText(a, m, i) {
   if (!sim) return m.text;
   const asked = snap.directChats[a.id][i - 1]?.text || '';
   if (!i || m.sender === 'agent' && snap.directChats[a.id][i - 1]?.sender !== 'user') return w.reply.hello(nameOf(a), companyName(snap.companies[a.companyId]));
-  if (/cost|token|spend|price|كم|تكلف|سعر/i.test(asked)) return w.reply.cost(num(a.usage?.totalTokens), Number(a.usage?.estimatedCostUsd || 0).toFixed(2));
+  if (/cost|token|spend|price|usage|plan|اشتراك|استهلا|كم|تكلف|سعر/i.test(asked)) return w.reply.cost(num(a.usage?.totalTokens), Math.round(shareOf(a)));
   if (/stuck|block|error|help|مساعد|مشكل|توقف/i.test(asked)) return w.reply.fine;
   if (/screen|code|file|شاش|ملف/i.test(asked)) return `${a.screenTitle}: ${a.screenLines?.[0] || ''}`;
   return w.reply.doing(busyWith(a));
 }
+const shareOf = (a) => ((a.usage?.totalTokens || 0) / Math.max(1, report().totals.totalTokens)) * 100;
 function report() {
   if (sim) return sim.getUsageReport();
   const rows = [...agents().map((a) => ({ agentId: a.id, name: a.name, llmModel: a.llmModel, companyId: a.companyId, ...a.usage })), ...(snap.archivedUsage || []).map((a) => ({ ...a, archived: true }))];
-  const sum = (l, k) => l.reduce((n, x) => n + (x[k] || 0), 0); const of = (l) => ({ totalTokens: sum(l, 'totalTokens'), toolCalls: sum(l, 'toolCalls'), estimatedCostUsd: sum(l, 'estimatedCostUsd') });
-  return { totals: of(rows), agents: rows.sort((x, y) => (y.estimatedCostUsd || 0) - (x.estimatedCostUsd || 0)), companies: companies().map((c) => ({ companyId: c.id, companyName: c.name, ...of(rows.filter((r) => r.companyId === c.id && !r.archived)) })) };
+  const sum = (l, k) => l.reduce((n, x) => n + (x[k] || 0), 0); const of = (l) => ({ totalTokens: sum(l, 'totalTokens'), toolCalls: sum(l, 'toolCalls') });
+  return { totals: of(rows), agents: rows.sort((x, y) => (y.totalTokens || 0) - (x.totalTokens || 0)), companies: companies().map((c) => ({ companyId: c.id, companyName: c.name, ...of(rows.filter((r) => r.companyId === c.id && !r.archived)) })) };
 }
 
 function makePlan() {
@@ -285,7 +293,7 @@ function review() {
         ${on ? team.map(([a, k]) => `<div class="row"><label class="check"><input type="checkbox" data-act="plan-person" data-id="${k}" ${a.enabled !== false ? 'checked' : ''}>${face(LOOKS[a.id] || FREE[k % FREE.length])}<span><b>${esc(nameOf(a))}</b><small>${esc(jobOf(a))}</small></span></label>${tierPick(a.llmModel, `name="plan-tier" data-id="${k}"`)}</div>`).join('') : ''}</section>`;
     }).join('')}</div>
     <h3 class="group">${w.steps}</h3><ol class="todo">${p.stories.map((s, i) => `<li><input name="plan-step" data-id="${i}" maxlength="120" value="${esc(stepTitle(s.title))}" aria-label="${w.step} ${i + 1}"><button class="x" data-act="plan-cut" data-id="${i}" aria-label="${w.remove}">${icon('shut')}</button></li>`).join('')}</ol><button class="btn small plain" data-act="plan-add">${w.addStep}</button>`,
-    foot: `<button class="btn plain" data-act="q-back">${w.back}</button><span class="push tip">${n > 20 ? w.tooMany : esc(w.estimate((n * unit).toFixed(2)))}</span><button class="btn go" data-act="start" ${n > 20 || !n ? 'disabled' : ''}>${w.start}</button>` };
+    foot: `<button class="btn plain" data-act="q-back">${w.back}</button><span class="push tip">${n > 20 ? w.tooMany : esc(w.estimate(n * unit < 3 ? 's' : n * unit < 9 ? 'm' : 'l'))}</span><button class="btn go" data-act="start" ${n > 20 || !n ? 'disabled' : ''}>${w.start}</button>` };
 }
 
 let lastPanel = '';
@@ -301,7 +309,7 @@ function paintPanel() {
   el.innerHTML = `<header>${p.portrait || ''}<div><h2 tabindex="-1">${esc(p.title)}</h2>${p.hint ? `<p>${esc(p.hint)}</p>` : ''}</div><button class="x" data-act="close" aria-label="${w.close}">${icon('shut')}</button></header><div class="body">${p.body}</div>${p.foot ? `<footer>${p.foot}</footer>` : ''}`;
   const body = el.querySelector('.body'); body.scrollTop = scroll || 0;
   if (typed) el.querySelector('[name=message]').value = typed; if (later) el.querySelector('[name=later]').checked = true;
-  if (open === 'who' && tab === 'chat') body.scrollTop = 1e6;
+  if (open === 'who' && tab === 'chat' && body.querySelectorAll('.chat p').length > 1) body.scrollTop = 1e6;
   if (keep) { const n = [...el.querySelectorAll(`[name="${keep.name}"]`)].find((x) => x.dataset.id === keep.id); if (n) { n.focus({ preventScroll: true }); if (n.tagName !== 'SELECT' && n.type !== 'checkbox') { n.value = keep.value; n.setSelectionRange?.(keep.a, keep.b); } } } else if (act) [...el.querySelectorAll(`[data-act="${act[0]}"]`)].find((x) => x.dataset.id === act[1])?.focus({ preventScroll: true });
   else if (!same) el.querySelector('h2').focus({ preventScroll: true });
 }
@@ -422,6 +430,7 @@ const ACTS = {
     const { name } = hire; send('hire_agent', { payload: { name, companyId: hire.where, rolePreset: hire.role, title: JOBS[hire.role]?.[0], llmModel: TIERS[hire.power], brief: hire.brief || JOBS[hire.role]?.[1] } });
     hire = null; show(null); toast(w.hired(name));
   },
+  'look-left'() { scene.turn(-18); }, 'look-right'() { scene.turn(18); }, 'look-in'() { scene.zoom(0.8); }, 'look-out'() { scene.zoom(1.25); }, 'look-rest'() { if (open === 'who') show(null); scene.rest(); },
   villager(art) { hire = { look: art }; show('hire'); },
   'open-house'(id) { const before = new Set(Object.keys(snap.companies)); send('create_company', { payload: { template: id, name: snap.companyTemplates[id].label, spawnStarterTeam: agents().length < 18 } }); setTimeout(() => { const c = companies().find((x) => !before.has(x.id)); if (c) { show(null); enter(c.id); toast(w.opened(companyName(c))); } }, sim ? 0 : 500); },
   'shut-house'(id) { twice(id, () => { const n = companyName(snap.companies[id]); send('delete_company', { companyId: id }); toast(w.closed(n)); refresh(); }); },
@@ -442,30 +451,40 @@ document.addEventListener('submit', (e) => {
   e.preventDefault(); const f = e.target; const message = f.message.value.trim(); if (!message) return;
   f.message.value = ''; send('chat', { agentId: chosen, message, forceDirective: f.later.checked });
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) ACTS.close(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) ACTS.close();
+  const by = { ArrowLeft: 'left', ArrowRight: 'right', '+': 'in', '=': 'in', '-': 'out' }[e.key];
+  if (by && scene?.solid && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.metaKey && !e.ctrlKey) ACTS[`look-${by}`]();
+});
 
 function speakLanguage() {
   w = WORDS[lang]; document.documentElement.lang = lang; document.documentElement.dir = w.dir;
-  paintTop(); paintPlaces(); paintDock(); lastPanel = ''; paintPanel(); paintTags(); frameWorker();
+  paintTop(); paintPlaces(); paintDock(); paintTurn(); lastPanel = ''; paintPanel(); paintTags(); frameWorker();
 }
 
 // ---------- mouse and touch on the scene ----------
+const clampWheel = (d) => Math.max(-120, Math.min(120, d));
 function watchPointer() {
   const c = $('scene'); let down = null;
-  c.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, far: false }; c.setPointerCapture(e.pointerId); });
+  const touch = new Map(); let gap = 0;
+  const apart = () => { const [a, b] = [...touch.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  c.addEventListener('wheel', (e) => { e.preventDefault(); if (scene.solid) scene.zoom(Math.exp(clampWheel(e.deltaY) * 0.0011)); }, { passive: false });
+  c.addEventListener('pointerdown', (e) => { touch.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touch.size === 2) gap = apart(); down = { x: e.clientX, y: e.clientY, far: false }; c.setPointerCapture(e.pointerId); });
   c.addEventListener('pointermove', (e) => {
     scene.look((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+    if (touch.has(e.pointerId)) touch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touch.size === 2) { const g = apart(); if (scene.solid && gap) scene.zoom(gap / g); gap = g; if (down) down.far = true; return; }
     if (down) { if (Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) > 6) down.far = true; if (down.far) { scene.drag(e.movementX, e.movementY); } return; }
     const hit = scene.pick(e.clientX, e.clientY); c.style.cursor = hit ? 'pointer' : '';
     if (hit !== ring) { ring = hit; scene.ring(hit || chosen); paintTags(); }
   });
   c.addEventListener('pointerup', (e) => {
+    touch.delete(e.pointerId); if (touch.size) return;
     const click = down && !down.far; down = null; if (!click) return;
     const hit = scene.pick(e.clientX, e.clientY);
     if (!hit) { if (open === 'who') show(null); return; }
     if (hit.startsWith('villager')) { scene.hop(hit); const art = hit.split(':').slice(1).join('-'); ACTS.villager(art); } else if (place === HOME) enter(snap.agents[hit].companyId); else meet(hit);
   });
-  c.addEventListener('pointercancel', () => { down = null; });
+  c.addEventListener('pointercancel', (e) => { touch.delete(e.pointerId); down = null; });
 }
 
 async function boot() {
@@ -484,7 +503,7 @@ async function boot() {
   place = snap.companies['main-hq'] ? '' : HOME;
   speakLanguage();
   await enter('main-hq', true);
-  document.body.classList.add('ready');
+  document.body.classList.add('ready'); if (scene?.solid && !store.get('turned', false)) { toast(w.view.hint); store.set('turned', true); }
   if (scene) {
     addEventListener('resize', () => { scene.resize(); frameWorker(); });
     const loop = (t) => { if (!window.still) { scene.frame(t); placeTags(); } requestAnimationFrame(loop); };

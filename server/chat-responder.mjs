@@ -1,6 +1,7 @@
 // Dual-Mode 1-on-1 Private Desk Chat Responder:
 // 1) Instant (<150ms) grounded first-person telemetry reply from live agent state.
 // 2) Actionable directives automatically queue into pendingDirectives for real Antigravity swarm agents.
+// No AI service is called from here: all AI work runs in the user's own signed-in app, on their plan.
 
 const ACTION_VERBS =
   /\b(add|fix|change|update|refactor|build|create|implement|remove|delete|move|switch|prioritize|write|test|run|deploy|push|commit|rename|optimize|patch|investigate|debug|install|review|summon|call|go to)\b/i;
@@ -88,39 +89,6 @@ export function buildInstantReply(agent, storeState, userMessage, directiveQueue
   return `Hey! I'm **${agent.name}** (${agent.title}), currently ${zoneLabel}. Right now I'm **${agent.currentActivity}** inside \`${agent.activeFile}\` (${agent.stepsCount} steps logged, running on ${agent.llmModel}).${lastLog} Ask about my diff, criteria, or token usage — or toggle **"Send as Live Swarm Task"** to assign me new work directly!`;
 }
 
-export async function optionalGeminiEnhance(agent, storeState, userMessage, fallbackReply) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || process.env.COMPANY_DISABLE_GEMINI_CHAT === '1') {
-    return fallbackReply;
-  }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 1600);
-  try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const prompt = [
-      `You are ${agent.name}, ${agent.title} (${agent.voiceTone}) inside a live 3D pixel-art software company office.`,
-      `Current status: ${agent.status} | Activity: ${agent.currentActivity} | File: ${agent.activeFile}.`,
-      `Screen lines:\n${(agent.screenLines || []).slice(0, 8).join('\n')}`,
-      `User asks you 1-on-1: "${userMessage}"`,
-      `Reply warmly in first person in 2-3 concise sentences grounded ONLY in the telemetry above. Do not invent unseen code.`,
-    ].join('\n');
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return fallbackReply;
-    const json = await res.json();
-    const candidate = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-    return candidate ? candidate.trim() : fallbackReply;
-  } catch {
-    return fallbackReply;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 export async function handleAgentChat(store, agentId, { message, forceDirective = false } = {}) {
   const start = Date.now();
   const agent = store.ensureAgent(agentId);
@@ -139,8 +107,7 @@ export async function handleAgentChat(store, agentId, { message, forceDirective 
     directiveId: directive ? directive.id : null,
   });
 
-  const baseReply = buildInstantReply(agent, store.state, text, directive);
-  const replyText = actionable ? baseReply : await optionalGeminiEnhance(agent, store.state, text, baseReply);
+  const replyText = buildInstantReply(agent, store.state, text, directive);
 
   const agentMsg = store.appendChatMessage(agent.id, {
     sender: 'agent',

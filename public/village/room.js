@@ -1,0 +1,164 @@
+// Builds a painted room as real 3D: walls, floor, roof, beams and furniture are solid shapes in a
+// true room, painted by throwing the original picture onto them from the spot it was drawn from.
+// Sides the painter never showed get matching wood or cloth.
+import * as THREE from 'three';
+
+// The painter's eye, worked out from the floor and wall lines of the picture
+export const EYE = { w: 1344, h: 756, f: 820, cx: 672, horizon: 250, height: 3 };
+const { f: F, cx: CX, horizon: HY, height: EH } = EYE;
+// k is depth: how many metres one picture pixel covers there
+export const kAt = (y, h = 0) => (EH - h) / (y - HY);
+export const spot = (x, y, k) => new THREE.Vector3((x - CX) * k, EH - (y - HY) * k, -F * k);
+export const on = (x, y, h = 0) => spot(x, y, kAt(y, h)); // a picture point lying on a level surface
+
+const shared = { tint: { value: new THREE.Color('#fff') }, night: { value: 0 }, glow: { value: 0 } };
+const GRADE = `uniform vec3 tint; uniform float night; uniform float glow;
+  vec3 grade(vec3 c) { float warm = smoothstep(0.62, 0.95, c.r) * smoothstep(0.08, 0.42, c.r - c.b);
+    return mix(mix(c, c * tint, night), c * (1.0 + 0.16 * glow), warm * mix(0.12, 0.85, night)); }`;
+
+function painted(front, colour, grain = 1) {
+  return new THREE.ShaderMaterial({
+    side: THREE.FrontSide,
+    uniforms: { ...shared, map: { value: front }, base: { value: new THREE.Color(colour) }, grain: { value: grain } },
+    vertexShader: `attribute vec2 size; varying vec3 p; varying vec3 n; varying vec2 q; varying vec2 s;
+      void main() { p = position; n = normal; q = uv; s = size; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform sampler2D map; uniform vec3 base; uniform float grain; varying vec3 p; varying vec3 n; varying vec2 q; varying vec2 s; ${GRADE}
+      float hash(vec2 v) { return fract(sin(dot(v, vec2(12.9898, 78.233))) * 43758.5453); }
+      float noise(vec2 v) { vec2 i = floor(v); vec2 g = fract(v); g = g * g * (3.0 - 2.0 * g);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), g.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), g.x), g.y); }
+      void main() {
+        vec3 eye = vec3(0.0, ${EH.toFixed(1)}, 0.0) - p; float facing = dot(normalize(eye), normalize(n));
+        vec2 px = vec2(${CX.toFixed(1)} + ${F.toFixed(1)} * p.x / -p.z, ${HY.toFixed(1)} + ${F.toFixed(1)} * (${EH.toFixed(1)} - p.y) / -p.z);
+        vec2 at = px / vec2(${EYE.w.toFixed(1)}, ${EYE.h.toFixed(1)});
+        vec3 seen = texture2D(map, vec2(at.x, 1.0 - at.y)).rgb;
+        // the side the painter never saw: wood grain with an ink line along its edges
+        float light = 0.80 + 0.16 * n.y + 0.08 * n.z;
+        float streak = noise(vec2(q.x * 5.0, q.y * 46.0)) * 0.6 + noise(vec2(q.x * 2.0, q.y * 110.0)) * 0.4;
+        vec3 own = base * light * (1.0 - grain * 0.22 * smoothstep(0.45, 0.8, streak));
+        vec2 rim = min(q, s - q); float ink = 1.0 - smoothstep(0.008, 0.016, min(rim.x, rim.y));
+        own = mix(own, vec3(0.24, 0.15, 0.10), ink * 0.85);
+        gl_FragColor = vec4(grade(mix(own, seen, smoothstep(0.03, 0.10, facing))), 1.0);
+      }`,
+  });
+}
+
+// Collects flat faces into one mesh. Corners run anticlockwise seen from the front.
+class Faces {
+  constructor() { this.p = []; this.n = []; this.uv = []; this.s = []; }
+  face(...c) {
+    const n = new THREE.Vector3().subVectors(c[1], c[0]).cross(new THREE.Vector3().subVectors(c[2], c[0])).normalize();
+    const u = new THREE.Vector3().subVectors(c[1], c[0]).normalize(); const v = new THREE.Vector3().crossVectors(n, u);
+    const flat = c.map((a) => { const d = new THREE.Vector3().subVectors(a, c[0]); return [d.dot(u), d.dot(v)]; });
+    const lo = [0, 1].map((i) => Math.min(...flat.map((a) => a[i]))); const hi = [0, 1].map((i) => Math.max(...flat.map((a) => a[i])));
+    for (let i = 1; i < c.length - 1; i++) for (const j of [0, i, i + 1]) { this.p.push(...c[j].toArray()); this.n.push(...n.toArray()); this.uv.push(flat[j][0] - lo[0], flat[j][1] - lo[1]); this.s.push(hi[0] - lo[0], hi[1] - lo[1]); }
+    return this;
+  }
+  // a level surface seen from above, whichever way round its corners come
+  level(...c) { const turn = c.reduce((n, a, i) => { const b = c[(i + 1) % c.length]; return n + a.x * b.z - b.x * a.z; }, 0); return this.face(...(turn < 0 ? c : c.reverse())); }
+  // a block standing on a footprint of floor points
+  block(foot, h0, h1) {
+    let c = foot.map((a) => new THREE.Vector3(a.x, 0, a.z)); let area = 0;
+    c.forEach((a, i) => { const b = c[(i + 1) % c.length]; area += a.x * b.z - b.x * a.z; });
+    if (area > 0) c = c.reverse();
+    const at = (a, h) => new THREE.Vector3(a.x, h, a.z);
+    this.face(...c.map((a) => at(a, h1))); this.face(...[...c].reverse().map((a) => at(a, h0)));
+    c.forEach((a, i) => { const b = c[(i + 1) % c.length]; this.face(at(a, h0), at(b, h0), at(b, h1), at(a, h1)); });
+    return this;
+  }
+  // a beam between two points in the air
+  beam(a, b, w, h) {
+    const d = new THREE.Vector3().subVectors(b, a).normalize(); const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(); const up = new THREE.Vector3().crossVectors(side, d);
+    const c = (o, s, t) => o.clone().addScaledVector(side, (s * w) / 2).addScaledVector(up, (t * h) / 2);
+    const A = [c(a, -1, -1), c(a, 1, -1), c(a, 1, 1), c(a, -1, 1)]; const B = [c(b, -1, -1), c(b, 1, -1), c(b, 1, 1), c(b, -1, 1)];
+    this.face(...A).face(...[...B].reverse());
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.face(A[j], A[i], B[i], B[j]); }
+    return this;
+  }
+  mesh(material) {
+    const g = new THREE.BufferGeometry(); const set = (k, a, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
+    set('position', this.p, 3); set('normal', this.n, 3); set('uv', this.uv, 2); set('size', this.s, 2);
+    return new THREE.Mesh(g, material);
+  }
+}
+
+// How far each pixel is from the edge of a cut out thing. Used to puff it up into a round solid.
+function depthOf(alpha, w, h) {
+  const d = new Float32Array(w * h);
+  for (let i = 0; i < d.length; i++) d[i] = alpha[i] > 110 ? 1e4 : 0;
+  const get = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : d[y * w + x]);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[y * w + x]) d[y * w + x] = Math.min(d[y * w + x], get(x - 1, y) + 1, get(x, y - 1) + 1, get(x - 1, y - 1) + 1.41, get(x + 1, y - 1) + 1.41);
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) if (d[y * w + x]) d[y * w + x] = Math.min(d[y * w + x], get(x + 1, y) + 1, get(x, y + 1) + 1, get(x + 1, y + 1) + 1.41, get(x - 1, y + 1) + 1.41);
+  return d;
+}
+export function pixels(image, x = 0, y = 0, w = image.width, h = image.height) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(image, x, y, w, h, 0, 0, w, h); return g.getImageData(0, 0, w, h).data;
+}
+// Turns a cut out picture into a puffed up solid with a front and a back. Units are picture pixels,
+// the origin is the middle of the bottom edge. round: how many pixels thick at most (each side).
+export function puff({ image, x = 0, y = 0, w, h, sheet = [image.width, image.height], round = 10, step = 2 }) {
+  const px = pixels(image, x, y, w, h); const alpha = new Uint8ClampedArray(w * h); for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3];
+  const d = depthOf(alpha, w, h); const nx = Math.ceil(w / step); const ny = Math.ceil(h / step);
+  const pos = []; const uv = []; const idx = []; const side = []; const norm = [];
+  const at = (i, j) => { const X = Math.min(w - 1, i * step); const Y = Math.min(h - 1, j * step); const t = Math.min(1, d[Y * w + X] / round); return round * Math.sqrt(1 - (1 - t) ** 2); };
+  const smooth = (i, j) => { let s = 0; let n = 0; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (i + a >= 0 && j + b >= 0 && i + a <= nx && j + b <= ny) { s += at(i + a, j + b); n += 1; } return at(i, j) ? s / n : 0; };
+  const z = new Float32Array((nx + 1) * (ny + 1)); for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) z[j * (nx + 1) + i] = smooth(i, j);
+  const Z = (i, j) => z[Math.max(0, Math.min(ny, j)) * (nx + 1) + Math.max(0, Math.min(nx, i))];
+  for (const s of [1, -1]) {
+    const base = pos.length / 3;
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+      const X = Math.min(w, i * step); const Y = Math.min(h, j * step);
+      pos.push(X - w / 2, h - Y, s * Z(i, j)); uv.push((x + X) / sheet[0], 1 - (y + Y) / sheet[1]); side.push(s);
+      const n = new THREE.Vector3(-(Z(i + 1, j) - Z(i - 1, j)) / (2 * step), (Z(i, j + 1) - Z(i, j - 1)) / (2 * step), 1).normalize(); norm.push(n.x, n.y, n.z * s);
+    }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      let some = false; for (let b = 0; b <= step && !some; b++) for (let a = 0; a <= step; a++) { const X = i * step + a; const Y = j * step + b; if (X < w && Y < h && alpha[Y * w + X] > 8) { some = true; break; } }
+      if (!some) continue;
+      const a = base + j * (nx + 1) + i; const b = a + 1; const c = a + nx + 1; const e = c + 1;
+      if (s > 0) idx.push(a, c, b, b, c, e); else idx.push(a, b, c, b, e, c);
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('back', new THREE.Float32BufferAttribute(side, 1)); g.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3)); g.setIndex(idx);
+  return g;
+}
+export function cutout(map, rear = map) {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { ...shared, map: { value: map }, rear: { value: rear }, ring: { value: 0 }, bob: { value: 0 }, sway: { value: 0 }, tall: { value: 100 } },
+    vertexShader: `attribute float back; varying vec2 u; varying float b; varying vec3 n; uniform float bob; uniform float sway; uniform float tall;
+      void main() { u = uv; b = back; n = normalize(mat3(modelMatrix) * normal); vec3 p = position; float t = p.y / tall; p.y *= 1.0 + bob * t; p.x += sway * t * t * tall; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+    fragmentShader: `uniform sampler2D map; uniform sampler2D rear; uniform float ring; varying vec2 u; varying float b; varying vec3 n; ${GRADE}
+      void main() { vec4 c = b > 0.0 ? texture2D(map, u) : texture2D(rear, u); float edge = clamp((c.a - 0.5) / max(fwidth(c.a), 0.001) + 0.5, 0.0, 1.0); if (edge < 0.02) discard;
+        c.rgb *= b > 0.0 ? 1.0 : 0.9; c.rgb = mix(c.rgb, vec3(1.0, 0.86, 0.36), ring * smoothstep(0.22, 0.06, abs(n.z))); gl_FragColor = vec4(grade(c.rgb), edge); }`,
+  });
+}
+
+const LIGHT = { day: ['#ffffff', 0], golden: ['#ffc48f', 0.75], night: ['#5d6cae', 0.92] };
+export function setLight(name) { const [c, n] = LIGHT[name] || LIGHT.day; shared.tint.value.setStyle(c, THREE.LinearSRGBColorSpace); shared.night.value = n; }
+export const lamps = shared.glow;
+
+const image = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+export async function texture(src) { const i = await image(src); const t = new THREE.Texture(i); t.anisotropy = 8; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.needsUpdate = true; return t; }
+
+export async function buildRoom(name, base = './room/') {
+  const [spec, front, shell, solid, things, sheet] = await Promise.all([import(`./room-${name}.js`), texture(`${base}${name}-front.webp`), texture(`${base}${name}-shell.webp`), texture(`${base}${name}-solid.webp`), texture(`${base}${name}-things.webp`), fetch(`${base}${name}.json`).then((r) => r.json())]);
+  const group = new THREE.Group();
+  const solids = new Map();
+  // pick(picture, colour): a pile of faces painted from one picture. shell is the empty room, solid the
+  // furniture with nothing in front of it, front the whole picture.
+  const pick = (which, colour, grain = 1) => { const key = which + colour + grain; if (!solids.has(key)) solids.set(key, { faces: new Faces(), which, colour, grain }); return solids.get(key).faces; };
+  const skin = cutout(things);
+  // thing(name, k): stands a cut out thing at depth k. cross: a second one turned sideways, for plants
+  const thing = (id, k, { round = 8, cross = 0 } = {}) => {
+    const [x, y, w, h, sx, sy] = sheet.things[id];
+    const g = puff({ image: things.image, x: sx, y: sy, w, h, round, step: 2 });
+    const foot = spot(x + w / 2, y + h, k);
+    // things grow along the painter's line of sight, so from the front they match the picture exactly
+    const m = new THREE.Mesh(g, skin); m.position.copy(foot); m.scale.set(k, k, k); group.add(m);
+    if (cross) { const t = new THREE.Mesh(g, skin); t.position.copy(foot); t.scale.set(k * cross, k * 0.98, k); t.rotation.y = Math.PI / 2; group.add(t); }
+    return m;
+  };
+  spec.plan({ pick, thing, on, spot, kAt, V: (x, y, z) => new THREE.Vector3(x, y, z) });
+  for (const { faces, which, colour, grain } of solids.values()) group.add(faces.mesh(painted({ shell, front, solid }[which], colour, grain)));
+  group.userData = { people: sheet.people.map((box, i) => ({ box, k: spec.PEOPLE[i] })), spots: spec.SPOTS };
+  return group;
+}

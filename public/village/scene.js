@@ -1,6 +1,7 @@
 // Shows one painted place with real depth. The picture is stretched over a relief made from its
 // depth map, so near things slide in front of far things when you move. People are separate layers.
 import * as THREE from 'three';
+import { ROOMS, createRoomView } from './view3d.js';
 
 const W = 1344; const H = 756; // size of every painting
 const FAR = 20; // distance of the painting from the eye
@@ -20,6 +21,7 @@ const LIGHT = { day: ['#ffffff', 0], golden: ['#ffc48f', 0.75], night: ['#5d6cae
 export function createScene(canvas, base = './art/') {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // paintings are shown exactly as drawn
+  const solid = createRoomView(canvas, renderer, base); let in3d = false; // rooms already built in real 3D
   const world = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(2 * THREE.MathUtils.radToDeg(Math.atan(HALF / FAR)), W / H, 1, 60);
   const loader = new THREE.TextureLoader();
@@ -109,6 +111,7 @@ export function createScene(canvas, base = './art/') {
 
   // team: [{id, art?}] ; people painted in the place stay as villagers until they get a job
   async function open(name, team = [], casting = {}) {
+    if (ROOMS.includes(name)) { await solid.open(name, team, casting, true); in3d = true; current = name; return; }
     await ready;
     const [map, depth] = await Promise.all([texture(name), readDepth(name)]);
     const used = new Set(); const list = [];
@@ -146,7 +149,7 @@ export function createScene(canvas, base = './art/') {
     actors = next; actors.forEach((a) => world.add(a.mesh));
     people = Object.fromEntries(actors.map((a) => [a.id, a]));
     addMotes(name);
-    current = name;
+    current = name; in3d = false;
     // a narrow screen shows a slice of the painting: start where the people are
     const xs = actors.map((a) => a.box.x + a.box.w / 2).sort((a, b) => a - b);
     drag.x = xs.length ? xs[xs.length >> 1] - W / 2 : 0; drag.y = 0;
@@ -202,7 +205,7 @@ export function createScene(canvas, base = './art/') {
   let cw = 1; let ch = 1;
   function resize() {
     cw = canvas.clientWidth || 1; ch = canvas.clientHeight || 1;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(cw, ch, false);
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(cw, ch, false); solid.resize();
   }
   const cover = () => Math.max(cw / W, ch / H) * 1.035; // a little spare picture for the camera to move in
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -261,6 +264,7 @@ export function createScene(canvas, base = './art/') {
   let last = 0;
   function frame(now, instant = false) {
     const dt = instant ? 0.016 : Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
+    if (in3d) { solid.frame(dt, instant); return; }
     const time = (shared.time.value += dt);
     shared.glow.value = calm ? 0.5 : 0.5 + 0.3 * Math.sin(time * 5.3) * Math.sin(time * 2.1);
     if (!place) return;
@@ -276,9 +280,8 @@ export function createScene(canvas, base = './art/') {
     const s = near(a.d); v.copy(a.mesh.position); v.y += up * a.box.h * (HALF / (H / 2)) * s; v.applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
     return { x: ((v.x + 1) / 2) * cw, y: ((1 - v.y) / 2) * ch };
   };
-  return {
-    open, frame, resize, walk,
-    get place() { return current; },
+  const flat = {
+    walk,
     ids: () => actors.map((a) => a.id),
     artOf: (id) => people[id]?.art,
     head: (id) => people[id] && toScreen(people[id], 1.02),
@@ -300,4 +303,8 @@ export function createScene(canvas, base = './art/') {
     drag(dx, dy) { const s = cover(); drag.x -= dx / s; drag.y -= dy / s; },
     info: () => info,
   };
+  // The same calls work in every place, real 3D or painted
+  const both = { open, frame, resize, get place() { return current; }, get solid() { return in3d; }, info: () => info, light(name) { flat.light(name); solid.light(name); }, turn: solid.turn, zoom: solid.zoom, rest: solid.rest };
+  for (const k of ['walk', 'ids', 'artOf', 'head', 'pick', 'ring', 'focus', 'hop', 'mood', 'look', 'drag']) both[k] = (...a) => (in3d ? solid : flat)[k](...a);
+  return both;
 }
