@@ -63,7 +63,7 @@ function cloth([kind, top, , trousers, second, skin = SKIN, skirt], long) { // p
 
 async function makeHead(look, parent) {
   const map = await texture(`./room/head-${look}.webp`); const image = map.image; const w = image.width / 2; const h = image.height;
-  const g = puff({ image, w, h, sheet: [image.width, h], round: w * 0.4, step: 3 }); const u = g.attributes.uv; const b = g.attributes.back;
+  const g = puff({ image, w, h, sheet: [image.width, h], snug: true, round: w * 0.4, step: 3 }); const u = g.attributes.uv; const b = g.attributes.back;
   for (let i = 0; i < u.count; i++) if (b.getX(i) < 0) u.setX(i, 1 - u.getX(i)); // the back is painted beside the front, as you see it from behind
   const m = cutout(map, map); m.side = THREE.FrontSide; m.uniforms.tall.value = h; m.uniforms.tuck.value.set(16 / image.width, 16 / h); const mesh = new THREE.Mesh(g, m); const s = (0.53 * (HATS[look] || 1)) / h; mesh.scale.setScalar(s); mesh.position.y = -0.035; parent.add(mesh);
   return { mesh, high: h * s, wide: w * s };

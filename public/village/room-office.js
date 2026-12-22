@@ -93,9 +93,6 @@ export function plan({ pick, thing, on, spot, kAt, V }) {
   thing('stairs', kAt(508) * 0.99, { round: 9, cross: 0.8 });
 }
 
-// Where the painted people are (depth), and free places to stand for new people: x, feet, height in picture pixels
-export const PEOPLE = [0.00835, 0.0089, 0.0073, 0.0079, 0.0095];
-export const SPOTS = [[985, 640, 142], [840, 700, 158], [440, 632, 146], [600, 560, 122], [1080, 660, 146], [900, 560, 118], [350, 640, 146]];
 
 // Life in the room, in picture points on the floor. face: the point somebody looks at.
 export const LIFE = {
