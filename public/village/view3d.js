@@ -108,7 +108,7 @@ export function createRoomView(canvas) {
     const high = now.high + lean.y * 0.12;
     camera.position.set(now.at.x + Math.sin(turn) * now.far, high, now.at.z + Math.cos(turn) * now.far); camera.rotation.set(0, turn, 0); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     // Like the painter, keep upright lines upright: slide the picture instead of tilting the head
-    const F = eye.f * size; const gx = f ? ((pad.left || 0) - (pad.right || 0)) / 2 : 0; const gy = f ? ((pad.top || 0) - (pad.bottom || 0)) / 2 : 24 * size;
+    const F = eye.f * size; const gx = f ? ((pad.left || 0) - (pad.right || 0)) / 2 : 0; const gy = f ? ((pad.top || 0) - (pad.bottom || 0)) / 2 : (cw < ch ? 24 : room?.userData.life.lift ?? -30) * size; // on wide screens a little higher, so the buttons below do not hide the people
     now.x += (gx - now.x) * k; now.y += (gy - now.y) * k;
     const horizon = ch / 2 + now.y - (F * (high - now.at.y)) / now.far; const n = Math.max(0.25, now.far * 0.1); const z = now.far * 1.6 + 60; const m = camera.projectionMatrix.elements;
     m.fill(0); m[0] = (2 * F) / cw; m[5] = (2 * F) / ch; m[8] = -(2 * now.x) / cw; m[9] = -(1 - (2 * horizon) / ch); m[10] = -(z + n) / (z - n); m[11] = -1; m[14] = (-2 * z * n) / (z - n);
