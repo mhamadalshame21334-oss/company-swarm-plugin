@@ -111,7 +111,7 @@ export function createScene(canvas, base = './art/') {
 
   // team: [{id, art?}] ; people painted in the place stay as villagers until they get a job
   async function open(name, team = [], casting = {}) {
-    if (ROOMS.includes(name)) { await solid.open(name, team, casting, true); in3d = true; current = name; return; }
+    if (ROOMS.includes(name)) { await solid.open(name, team, casting, team.length < 4); in3d = true; current = name; return; }
     await ready;
     const [map, depth] = await Promise.all([texture(name), readDepth(name)]);
     const used = new Set(); const list = [];
@@ -305,6 +305,6 @@ export function createScene(canvas, base = './art/') {
   };
   // The same calls work in every place, real 3D or painted
   const both = { open, frame, resize, get place() { return current; }, get solid() { return in3d; }, info: () => info, light(name) { flat.light(name); solid.light(name); }, turn: solid.turn, zoom: solid.zoom, rest: solid.rest };
-  for (const k of ['walk', 'ids', 'artOf', 'head', 'pick', 'ring', 'focus', 'hop', 'mood', 'look', 'drag']) both[k] = (...a) => (in3d ? solid : flat)[k](...a);
+  for (const k of ['walk', 'ids', 'artOf', 'head', 'pick', 'ring', 'focus', 'hop', 'mood', 'look', 'drag', 'act', 'visit', 'cheer']) both[k] = (...a) => (in3d ? solid : flat)[k]?.(...a);
   return both;
 }

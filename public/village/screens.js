@@ -17,7 +17,7 @@ export function makeScreen({ w = 192, h = 144, big = false } = {}) {
       const face = data.face?.image; if (face) { const s = 66 / face.height; g.save(); g.beginPath(); g.rect(8, 4, 66, 70); g.clip(); g.drawImage(face, 0, 0, face.width / 2, face.height, 41 - (face.width * s) / 4, 5, (face.width * s) / 2, 66); g.restore(); }
       g.font = "500 25px 'Readex Pro', sans-serif"; g.direction = data.dir || 'ltr'; const rtl = data.dir === 'rtl'; const x = rtl ? w - 16 : 86; g.textAlign = rtl ? 'right' : 'left'; line(g, data.name, x, 25, w - 200);
       g.font = "400 18px 'Readex Pro', sans-serif"; g.fillStyle = '#f1d9a8'; line(g, data.doing, x, 53, w - 104); g.direction = 'ltr'; g.textAlign = 'left';
-      if (!rtl) { g.fillStyle = Math.floor(tick) % 2 ? '#e0523c' : '#a8402f'; g.beginPath(); g.arc(w - 70, 25, 7, 0, 7); g.fill(); g.fillStyle = '#f6f0df'; g.font = '600 18px sans-serif'; g.fillText('LIVE', w - 56, 26); }
+      if (!rtl && data.status === 'working') { g.fillStyle = Math.floor(tick) % 2 ? '#e0523c' : '#a8402f'; g.beginPath(); g.arc(w - 70, 25, 7, 0, 7); g.fill(); g.fillStyle = '#f6f0df'; g.font = '600 18px sans-serif'; g.fillText('LIVE', w - 56, 26); }
       g.fillStyle = tone; g.fillRect(0, top, w, 5);
     } else { g.font = '600 13px ui-monospace, Menlo, Consolas, monospace'; line(g, data.title || '', pad, top / 2 + 1, w - pad * 2); }
     g.font = `${size}px ui-monospace, Menlo, Consolas, monospace`; const room = Math.floor((h - top - pad) / lead); let left = shown; const rows = [];

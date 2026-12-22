@@ -126,7 +126,7 @@ export function createRoomView(canvas, renderer) {
     if (a.hop > 0) { lift = Math.sin(a.hop * Math.PI) * 0.16; a.hop = Math.max(0, a.hop - dt * 2.4); }
     g.position.set(d.pos.x, lift, d.pos.z); g.rotation.y = d.yaw; a.shadow.position.set(d.pos.x, 0.006, d.pos.z);
     // like in a cartoon, a head never stays in pure profile: it turns a little towards you
-    const eye = Math.atan2(camera.position.x - d.pos.x, camera.position.z - d.pos.z); const off = wrap(eye - d.yaw); const look = Math.abs(off) < 0.5 ? off * 0.5 : clamp(off, -1, 1) * 0.72 * (Math.abs(off) > 2.4 ? 0.3 : 1);
+    const eye = Math.atan2(camera.position.x - d.pos.x, camera.position.z - d.pos.z); const off = wrap(eye - d.yaw); const look = Math.abs(off) < 0.5 ? off * 0.5 : Math.abs(off) < 2.1 ? clamp(off, -1, 1) * 0.72 : 0;
     body.move(dt, clock + a.id.length * 1.7, { speed: d.speed, seat, busy: d.busy, turn: THREE.MathUtils.radToDeg(look), calm, quick });
   }
 
