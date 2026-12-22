@@ -1,9 +1,9 @@
 {
   "name": "company-swarm-plugin",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Cross-platform Antigravity Plugin and /company Swarm Skill with an interactive HD-2D 3D pixel-art office, Nano Banana + Ubuntu Blender character pipeline, live telemetry hooks, MCP bridge, and 1-on-1 desk chat.",
+  "description": "Cross-platform AI Company 3D Swarm Campus & /company Skill (Antigravity, Claude Code/Desktop, Cursor, Windsurf, Codex/ChatGPT) with 4 default departments, Smart Grill-Me Staffer, and 12-tool stdio + Remote HTTP/SSE MCP.",
   "license": "MIT",
   "engines": {
     "node": ">=20.0.0"
@@ -12,6 +12,7 @@
     "start": "node server/office-server.mjs",
     "mcp": "node mcp/company-mcp.mjs",
     "test": "node --test tests/plugin.test.mjs",
+    "package": "node scripts/package-release.mjs",
     "pipeline:images": "python3 scripts/ubuntu_character_pipeline/process_nanobanana_sheets.py",
     "pipeline:blender": "blender -b -P scripts/ubuntu_character_pipeline/blender_build_characters.py",
     "pipeline:verify": "python3 scripts/ubuntu_character_pipeline/verify_glb_assets.py"

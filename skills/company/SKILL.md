@@ -1,77 +1,83 @@
 ---
 name: company
 description: >-
-  Launch and run the full Company 3D Swarm Office inside any project via `/company`.
-  Orchestrates an 8-role company hierarchy (Product Manager, Product Owner, Architect,
-  UI/UX Designer, Frontend Dev, Backend Dev, General Worker, QA Verifier) plus elastic
-  overflow workers (up to 20 total) using Antigravity's native `swarm` tool, mirrored
-  live inside the interactive HD-2D 3D pixel-art office with clickable live monitors,
-  War Room Kanban whiteboard, and dual-mode 1-on-1 private desk chat.
+  Launch and run the Studio Ghibli 3D multi-department company campus via `/company`.
+  Runs a smart Grill-Me pre-flight staffing interview across 4 default departments
+  (Software Development HQ with shared PM & PO, UI/UX Design Studio, Game Development
+  Studio, Video Development Studio) plus optional Security/Partner buildings, then
+  orchestrates the chosen crew live across Antigravity, Claude, Cursor, Windsurf,
+  or Codex/ChatGPT using the 12-tool `company-office` MCP server.
 ---
 
-# `/company` — 3D Pixel-Art Swarm Office Orchestrator
+# `/company` — 4-Department 3D Swarm Campus Orchestrator (v2.0)
 
-Use this skill whenever the user invokes **`/company`**, asks to run a project with a full software company team, or wants to watch and talk to their multi-agent team inside the 3D pixel-art office.
+Use this skill whenever the user invokes **`/company`**, wants to run a project with a full software/UI-UX/game/video company team, or wants to manage, grill, staff, and inspect agents inside the Studio Ghibli 3D campus.
 
-## Prerequisites & Tools
+## Tools Available (12 MCP Tools)
 
-This skill orchestrates two tool families together:
-1. **Antigravity Native `swarm` tool**: Explicitly authorized by this skill to manage the shared board (`title`, `add`, `status`, `model`, `kill`). Always keep total live workers ≤ 20.
-2. **`company-office` MCP tools** (provided by this plugin):
-   - `company_open_office`: Ensures the 3D Office HTTP/WebSocket server (`http://localhost:4747`) is running and returns the live URL & active snapshot.
-   - `company_sync_plan`: Updates the active mission, phase, and War Room Kanban columns (`backlog`, `in_progress`, `qa`, `done`).
-   - `company_update_agent`: Moves a character between zones (`desk`, `war_room`, `lounge`, `handoff`), sets status (`working`, `thinking`, `war_room`, `handoff`, `waiting`, `error`), spoken first-person status, active file, and live 3D monitor contents.
-   - `company_poll_direct_messages`: Reads queued 1-on-1 private desk instructions the user typed directly to any agent in the 3D office.
-   - `company_reply_direct_message`: Sends a real agent's completed response back to the user's private 1-on-1 desk chat thread.
-   - `company_get_office_snapshot`: Reads the compact current office roster, companies, stories, and pending inbox count.
-   - `company_hire_agent`: Deploys a new agent onto a free desk inside Main Product HQ or any third-party company building.
-   - `company_fire_agent`: Dismisses an agent while archiving their final token & cost usage into the ledger.
-   - `company_create_building`: Constructs a new company building on the 3D city-block campus (`ui_ux_agency`, `security_firm`, `marketing_studio`, `ai_research_lab`, `devops_ops`, or `custom`).
-   - `company_get_usage_report`: Returns per-agent and per-building token usage, tool calls, zero-token idle time, and estimated USD cost.
+The `company-office` MCP server works locally over **stdio** (`mcp/company-mcp.mjs`) or remotely over **Streamable HTTP (`/mcp`) / SSE (`/sse`)**:
+- `company_open_office`: Ensures the 3D Campus server is running and returns the live URL & stats.
+- `company_recommend_staffing`: Runs the Smart Grill-Me Staffing Advisor for any project brief (`goal`, `projectType`, `deliverables`, `scope`, `budget`, `leadership`).
+- `company_apply_staffing`: Applies an approved staffing checklist live — opens/closes department buildings, hires/fires agents with usage archival, adjusts model tiers, and syncs War Room Kanban stories.
+- `company_sync_plan`: Updates mission, phase, and Kanban columns (`backlog`, `in_progress`, `qa`, `done`).
+- `company_update_agent`: Moves a character (`desk`, `war_room`, `lounge`, `handoff`), sets status, active file, spoken summary, and live monitor lines.
+- `company_poll_direct_messages`: Reads queued 1-on-1 private desk directives (`agent_id` or `"*"`).
+- `company_reply_direct_message`: Sends a real agent reply back to the user's private 1-on-1 desk chat.
+- `company_get_office_snapshot`: Reads active buildings, agents, stories, and pending inbox counts.
+- `company_hire_agent`: Deploys a new agent onto a free desk in any building.
+- `company_fire_agent`: Dismisses an agent while archiving final token & USD usage into the ledger.
+- `company_create_building`: Constructs a building on one of the 6 campus plots (`ui_ux_agency`, `game_dev_studio`, `video_dev_studio`, `security_firm`, `marketing_studio`, `ai_research_lab`, `devops_ops`, `custom`).
+- `company_get_usage_report`: Returns per-agent and per-building tokens, tool calls, zero-token idle time, and estimated USD cost.
 
-Read [references/roles.md](./references/roles.md) for tailored system briefs and acceptance templates for every company role.
+Read [references/roles.md](./references/roles.md) for tailored role briefs covering Software HQ, UI/UX, Game Dev, and Video Dev.
 
-## 3-Wave Company Execution Protocol
+## 4 Default Campus Departments (6 Plots, ≤ 20 Agents)
+1. **Software Development HQ** (Plot 0): **Shared Product Manager (`pm` Elena)** & **Product Owner (`po` Maya)** coordinating every active department, plus `architect` (Marcus), `frontend-dev` (Leo), `backend-dev` (Devon), and `qa-verifier` (Nora).
+2. **UI/UX Design Studio** (Plot 1): `designer` (Sora), `kiki` (Brand & Visual Designer), `chihiro` (Motion & Prototype Designer).
+3. **Game Development Studio** (Plot 2): `game-designer` (Haku), `gameplay-dev` (Pazu), `game-artist` (Mei).
+4. **Video Development Studio** (Plot 3): `video-director` (Howl), `vfx-editor` (Sophie), `sound-producer` (Fio).
+5. **Plots 4 & 5**: Open plots reserved for optional departments (e.g., Security Observatory, Growth Cottage, AI Research Lab, DevOps Station, Custom).
 
-### Phase 0: Boot the 3D Office & Sync Mission
-1. Call `company_open_office` to start/confirm the local 3D Office server.
-   - If running in a remote session that supports `.url.json` preview cards, create a user-facing URL bookmark pointing to `http://localhost:4747` (`Company 3D Swarm Office.url.json`).
-2. Call `swarm(action="title", title="<Concise Project Title>")`.
-3. Call `company_sync_plan` with initial project metadata (`name`, `mission`, `phase: "Wave 1: War Room Planning"`) and initial `backlog` cards.
-4. Move leadership characters (`pm`, `po`, `architect`, `designer`) into `war_room` via `company_update_agent`.
+---
 
-### Wave 1: Glass War Room Discovery & Spec (`pm`, `po`, `architect`, `designer`)
-Spawn the leadership crew on the `/swarm` board (only the roles needed for the task, defaulting to all 4 for full product builds):
-- `pm` (Product Manager): Defines mission scope, core user goals, non-goals, and success metrics.
-- `po` (Product Owner): Turns scope into prioritized user stories with concrete, testable acceptance criteria (`S1`, `S2`, ...).
-- `architect` (Tech Lead / Architect): Defines file/module boundaries, API contracts, data flow, and verifies zero conflicting edits.
-- `designer` (UI/UX Designer): Defines color palette, typography, spacing, micro-animations, and responsive layout spec (skip only for pure backend/CLI tasks).
+## Phase 0: Mandatory Smart Grill-Me Staffing Interview (BEFORE Spawning)
 
-Once Wave 1 posts specs on the shared board:
-- Call `company_sync_plan` with the finalized Kanban stories mapped to owners (`backlog` / `in_progress`).
-- Transition `pm` and `po` to `waiting` (they automatically walk to the **Espresso Lounge** and consume **zero tokens** while idle!).
+Before hiring/spawning agents or modifying code, **always** interview the user briefly so you don't waste tokens on unused departments:
+1. Ask concise multiple-choice questions (using `ask_question` when available, or compact numbered options in Claude/Cursor/Codex):
+   - **Project type & goal**: Software/Web App, Game Project, Video/Motion Production, UI/UX & Brand System, or Full Multi-Department Launch?
+   - **Deliverables**: Web/App UI, Backend APIs, UI/UX Design System, Playable Game Loop, 3D Art & Levels, Promo/Demo Video, Sound & Post-Production, Security Audit?
+   - **Scope & budget**: Fast MVP vs Production vs Flagship; Lean (`Hydrogen`/`Helium`) vs Balanced (`Neon` leads) vs Full Powerhouse (`Neon`/`Carbon`)?
+   - **Leadership**: Shared PM & PO in HQ (default recommended), Extra Dept Producers, or Minimal Leadership?
+2. Call `company_recommend_staffing` (if MCP is connected) with the answers.
+3. Present an **editable staffing plan table** showing:
+   - Active vs paused departments,
+   - Each recommended agent (role, building, model tier, reason),
+   - Estimated cost tier and tailored Kanban stories.
+4. Once the user confirms or adjusts checkboxes/roles, call `company_apply_staffing` (plus `company_open_office` if not already open) to apply the exact team live to the 3D campus.
 
-### Wave 2: Parallel Department Execution (`frontend-dev`, `backend-dev`, `worker` + Elastic `dev-3..N`)
-Spawn builders with **strictly disjoint file ownership**:
-- Use `workspace: "share"` when the environment supports shared git worktrees for concurrent edits; otherwise fall back cleanly to `workspace: "inherit"` and ensure zero overlapping file paths.
-- For broad tasks across many independent modules, scale horizontally with elastic overflow workers (`dev-3`, `dev-4`, ... up to the 20-worker cap). They automatically light up standby hot-desks on the 3D Engineering Floor!
-- Every worker brief must instruct them to:
-  1. Call `company_update_agent` at start/key milestones with their real `activeFile` and monitor diff/code/terminal snippet.
-  2. Call `company_poll_direct_messages` before finishing, execute any direct user instruction sent to their desk, and reply with `company_reply_direct_message`.
-  3. `@mention` `qa-verifier` on the board when their deliverable is ready to test.
+---
 
-### Wave 3: QA Lab Verification (`qa-verifier`) & Final Sign-Off
-1. Spawn `qa-verifier` (moves to QA & Server Rack Lab).
-2. `qa-verifier` runs real tests, builds, lints, or live UI verification against **every PO acceptance criterion**.
-3. If bugs are found, `@mention` the responsible dev (`@frontend-dev`, `@backend-dev`, etc.) to fix and re-verify.
-4. Once green, call `company_sync_plan` moving stories to `done`, update server rack health, transition finished agents to `waiting` (Espresso Lounge — zero token cost), and present a crisp executive summary to the user.
+## Wave Execution (Cross-Platform)
 
-## 1-on-1 Private Desk Inbox Protocol
-Whenever the coordinator wakes up between waves (or receives a user follow-up), call `company_poll_direct_messages(agent_id="*")`:
-- If a pending directive exists for an agent (e.g., `frontend-dev`), post an `@frontend-dev` message on the `/swarm` board (or handle it directly if coordinator-owned) with the user's exact request.
-- Once executed, call `company_reply_direct_message(agent_id, directive_id, reply)` so the user's private desk chat displays `✅ Executed by Swarm Agent` alongside the real reply.
+- **Antigravity**: Use native `swarm` (`title`, `add`, `status`, `model`, `kill`) mirroring active campus agents (≤ 20 total). Use `workspace: "share"` when supported for parallel disjoint edits; otherwise `workspace: "inherit"`.
+- **Claude Code**: Use subagents / Task tool (or Agent Teams) with strictly disjoint file ownership matching the approved department roster.
+- **Cursor / Windsurf / OpenAI Codex / ChatGPT**: Execute the same wave order (Wave 1 Spec -> Wave 2 Parallel/Sequential Dept Build -> Wave 3 QA Sign-Off) while updating agent statuses via `company-office` MCP.
+
+### Wave 1 — War Room Spec & Backlog (`pm`, `po`, `architect` + Dept Leads)
+- Move leadership (`pm`, `po`, `architect`, plus active dept leads like `designer`, `game-designer`, `video-director`) to `war_room`.
+- Lock scope, acceptance criteria (`S1..Sn`), and disjoint file ownership; sync via `company_sync_plan`.
+- Park idle `pm`/`po` in `waiting` (Espresso Lounge = zero token burn).
+
+### Wave 2 — Department Execution
+- Dispatch only approved specialists with disjoint file paths.
+- Update live monitor lines and `activeFile` via `company_update_agent`.
+- Poll `company_poll_direct_messages` before completing a slice and answer user desk messages via `company_reply_direct_message`.
+
+### Wave 3 — QA & Sign-Off (`qa-verifier`)
+- Run real tests, builds, lints, and UI/asset verification against every PO acceptance criterion.
+- Route defects back to the owning specialist, re-verify until green, mark stories `done`, and park finished agents in `waiting`.
 
 ## Cost & Hygiene Guardrails
-- Keep idle agents in `waiting` (zero token cost in the Espresso Lounge) instead of killing and re-spawning them mid-project.
-- Only call `swarm(action="kill")` for elastic overflow workers once their slice is landed and verified.
-- Never invent user preferences or drop error outputs; escalate genuine blockers immediately to the user.
+- Keep idle agents in `waiting` (zero token cost) instead of killing and re-spawning them mid-sprint.
+- Never invent user preferences or drop error output; surface real blockers immediately.
+- Use `company_get_usage_report` whenever the user asks about token consumption or estimated spend.

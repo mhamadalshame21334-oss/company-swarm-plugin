@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "company-office": {
+      "command": "node",
+      "args": ["./mcp/company-mcp.mjs"]
+    }
+  }
+}

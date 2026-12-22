@@ -1,25 +1,28 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "company",
-  "displayName": "Company 3D Swarm Office",
-  "version": "1.0.0",
-  "description": "Interactive HD-2D 3D Pixel-Art Office environment and multi-agent /swarm orchestrator callable via /company. Watch PM, PO, Architect, Designer, Developers, Worker, and QA collaborate, code on live 3D monitors, and chat 1-on-1.",
+  "displayName": "Company 3D Swarm Campus",
+  "version": "2.0.0",
+  "description": "Studio Ghibli 16-bit chibi 3D multi-department campus (Software Dev HQ, UI/UX Studio, Game Dev Studio, Video Dev Studio) with Smart Grill-Me Staffer, Quick-Fire Team Manager, 12-tool stdio + Remote HTTP/SSE MCP, and multi-platform installers.",
   "logo": "assets/logo.png",
   "category": "Developer Tools",
   "keywords": [
     "company",
     "swarm",
     "3d-office",
+    "ghibli",
     "pixel-art",
     "multi-agent",
-    "planning",
+    "game-dev",
+    "video-dev",
+    "claude",
     "mcp"
   ],
   "author": {
     "name": "mhamadalshame21334-oss",
     "url": "https://github.com/mhamadalshame21334-oss"
   },
-  "homepage": "https://github.com/mhamadalshame21334-oss/company-swarm-plugin",
+  "homepage": "https://mhamadalshame21334-oss.github.io/company-swarm-plugin/",
   "repository": "https://github.com/mhamadalshame21334-oss/company-swarm-plugin",
   "license": "MIT",
   "skills": [
@@ -30,8 +33,8 @@
   ],
   "mcpServers": "./mcp_config.json",
   "suggestedPrompts": [
-    "/company Build a full-stack web app with PM, PO, Architect, Designer, Developers, and QA",
-    "/company Plan our next sprint on the 3D War Room whiteboard",
-    "Open the 3D Company Office and tell me what every agent is working on"
+    "/company Build a full-stack web app with shared PM & PO, UI/UX, and QA",
+    "/company Plan a cozy 3D indie game with launch trailer and web storefront",
+    "/company Grill me to pick the right departments and agents for my project"
   ]
 }

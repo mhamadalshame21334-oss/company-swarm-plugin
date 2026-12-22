@@ -21,7 +21,7 @@ import {
   drawWhiteboard,
 } from './pixel-textures.js';
 
-export const CAMPUS_BOUNDS = { minX: -25, maxX: 25, minZ: -11, maxZ: 27 };
+export const CAMPUS_BOUNDS = { minX: -36, maxX: 36, minZ: -11, maxZ: 28 };
 export const NAV_CELL = 0.75;
 const GRID_W = Math.ceil((CAMPUS_BOUNDS.maxX - CAMPUS_BOUNDS.minX) / NAV_CELL);
 const GRID_H = Math.ceil((CAMPUS_BOUNDS.maxZ - CAMPUS_BOUNDS.minZ) / NAV_CELL);
@@ -55,9 +55,9 @@ export function createNavGrid() {
 }
 
 export const CAMERA_PRESETS = {
-  campus: { pos: [0.5, 29, 41], target: [0, 0.5, 6.5] },
-  war_room: { pos: [-12.5, 8.8, 4.5], target: [-17.5, 1.4, -5.0] },
-  lounge: { pos: [-11.5, 8.2, 11.5], target: [-18.5, 1.0, 3.0] },
+  campus: { pos: [0.5, 36, 52], target: [0, 0.5, 7.5] },
+  war_room: { pos: [-22.5, 8.8, 4.5], target: [-27.5, 1.4, -5.0] },
+  lounge: { pos: [-21.5, 8.2, 11.5], target: [-28.5, 1.0, 3.0] },
 };
 
 // Exact STYLE_GUIDE.md Section 6 Lighting Moods
@@ -186,24 +186,26 @@ export function buildOfficeScene(scene) {
   sun.position.set(-22, 28, 18);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
-  sun.shadow.camera.top = 28; sun.shadow.camera.bottom = -28;
+  sun.shadow.camera.left = -44; sun.shadow.camera.right = 44;
+  sun.shadow.camera.top = 34; sun.shadow.camera.bottom = -34;
   sun.shadow.bias = -0.0006;
   scene.add(sun);
   const fill = new THREE.DirectionalLight(0xc9e4ee, 0.65);
   fill.position.set(24, 18, 20);
   scene.add(fill);
 
-  // --- Sunlit Meadow Island & Cobblestone City-Block Plaza ---
-  const meadow = new THREE.Mesh(new THREE.BoxGeometry(74, 1.2, 62), toon({ map: meadowTex }));
-  meadow.position.set(0, -0.7, 7.5);
+  // --- Sunlit Meadow Island & 3x2 Cobblestone City-Block Plaza ---
+  const meadow = new THREE.Mesh(new THREE.BoxGeometry(96, 1.2, 64), toon({ map: meadowTex }));
+  meadow.position.set(0, -0.7, 8.0);
   meadow.receiveShadow = true;
   root.add(meadow);
 
-  const boulevard = new THREE.Mesh(new THREE.BoxGeometry(52, 0.16, 4.6), toon({ map: cobbleBoulevardTex }));
+  const boulevard = new THREE.Mesh(new THREE.BoxGeometry(74, 0.16, 4.6), toon({ map: cobbleBoulevardTex }));
   boulevard.position.set(0, -0.06, 8.2); boulevard.receiveShadow = true; root.add(boulevard);
-  const spine = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.16, 42), toon({ map: cobbleSpineTex }));
-  spine.position.set(0, -0.06, 8.0); spine.receiveShadow = true; root.add(spine);
+  for (const ax of [-11.5, 11.5]) {
+    const avenue = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.16, 40), toon({ map: cobbleSpineTex }));
+    avenue.position.set(ax, -0.06, 8.0); avenue.receiveShadow = true; root.add(avenue);
+  }
 
   // Central Fountain Plaza
   const plazaRing = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 0.35, 16), toon({ color: 0xd1c9ab }));
@@ -213,7 +215,7 @@ export function buildOfficeScene(scene) {
   const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 1.2, 10), toon({ color: 0xd1c9ab }));
   spout.position.set(0, 0.72, 8.2); root.add(spout);
 
-  // Decorative Ghibli Trees & Lanterns
+  // Decorative Ghibli Trees & Lanterns (outside Plots 0-5!)
   function addGhibliTree(x, z, scale = 1.0) {
     const g = new THREE.Group(); g.position.set(x, 0, z);
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * scale, 0.3 * scale, 1.7 * scale, 8), trunkMat);
@@ -229,10 +231,10 @@ export function buildOfficeScene(scene) {
     g.add(canopy); root.add(g); swayingTrees.push(canopy);
   }
   for (const [tx, tz, sc] of [
-    [-25.2, -5.5, 1.3], [-24.8, 3.0, 1.05], [-24.8, 15.0, 1.2], [-24.2, 23.8, 1.15],
-    [24.5, -5.0, 1.25], [24.2, 4.2, 1.0], [24.5, 16.2, 1.2], [23.8, 24.0, 1.1],
-    [-4.2, -10.8, 1.1], [4.2, -10.8, 1.05], [-16.0, -11.2, 1.25], [16.5, -11.2, 1.2],
-    [-3.5, 25.4, 1.15], [3.5, 25.4, 1.05],
+    [-36.5, -5.5, 1.3], [-36.2, 3.0, 1.1], [-36.5, 15.0, 1.2], [-35.8, 24.5, 1.15],
+    [36.5, -5.2, 1.25], [36.0, 4.2, 1.05], [36.4, 16.0, 1.2], [35.8, 24.5, 1.1],
+    [-23.0, -11.6, 1.25], [-11.5, -11.2, 1.1], [0, -11.8, 1.2], [11.5, -11.2, 1.1], [23.0, -11.6, 1.2],
+    [-22.0, 26.8, 1.15], [-11.5, 26.8, 1.05], [11.5, 26.8, 1.05], [22.0, 26.8, 1.15],
   ]) addGhibliTree(tx, tz, sc);
 
   function addStreetLantern(x, z) {
@@ -249,13 +251,17 @@ export function buildOfficeScene(scene) {
     pt.position.set(0.52, 2.6, 0); g.add(pt); lanternLights.push(pt);
     root.add(g);
   }
-  for (const [lx, lz] of [[-5.0, 6.2], [4.4, 6.2], [-5.0, 10.3], [4.4, 10.3], [-19.5, 6.2], [19.5, 6.2]]) addStreetLantern(lx, lz);
+  for (const [lx, lz] of [
+    [-14.2, 6.2], [-8.8, 6.2], [8.8, 6.2], [14.2, 6.2],
+    [-14.2, 10.3], [-8.8, 10.3], [8.8, 10.3], [14.2, 10.3],
+    [-31.5, 6.2], [31.5, 6.2],
+  ]) addStreetLantern(lx, lz);
 
   // Fluffy Ghibli cumulus clouds
   const cloudMat = toon({ color: 0xf6f0df });
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     const cl = new THREE.Group();
-    cl.position.set(-28 + i * 11, 12.5 + (i % 2) * 2.2, -16 - (i % 3) * 3.2);
+    cl.position.set(-40 + i * 11.5, 13.0 + (i % 2) * 2.2, -16 - (i % 3) * 3.2);
     for (const [cx, cy, cz, r] of [[0, 0, 0, 1.9], [-1.7, -0.35, 0.2, 1.35], [1.75, -0.25, -0.1, 1.5], [0.4, 0.7, 0.1, 1.25]]) {
       const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), cloudMat);
       puff.position.set(cx, cy, cz); cl.add(puff);
@@ -265,9 +271,9 @@ export function buildOfficeScene(scene) {
   }
 
   // Sunlit pollen motes
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < 42; i++) {
     const mote = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfff3d6, transparent: true, opacity: 0.65 }));
-    mote.position.set(-22 + Math.random() * 44, 0.9 + Math.random() * 3.8, -7 + Math.random() * 28);
+    mote.position.set(-34 + Math.random() * 68, 0.9 + Math.random() * 3.8, -7 + Math.random() * 30);
     mote.userData = { speed: 0.3 + Math.random() * 0.35, phase: Math.random() * Math.PI * 2, baseY: mote.position.y };
     root.add(mote); pollenMotes.push(mote);
   }
@@ -362,7 +368,7 @@ export function buildOfficeScene(scene) {
 
   function renderBuilding(co, plot, agents) {
     const tpl = co.template || 'custom';
-    const arch = co.archStyle || (co.id === 'main-hq' ? 'loft_hq' : tpl === 'ui_ux_agency' ? 'bakery_cafe' : tpl === 'ai_research_lab' ? 'greenhouse' : tpl === 'devops_ops' ? 'train_station' : tpl === 'security_firm' ? 'observatory' : 'studio_cottage');
+    const arch = co.archStyle || (co.id === 'main-hq' ? 'loft_hq' : tpl === 'ui_ux_agency' ? 'bakery_cafe' : (tpl === 'ai_research_lab' || tpl === 'game_dev_studio') ? 'greenhouse' : (tpl === 'devops_ops' || tpl === 'video_dev_studio') ? 'train_station' : tpl === 'security_firm' ? 'observatory' : 'studio_cottage');
     const pal = co.palette || { wall: '#d1c9ab', roof: '#875a3d', trim: '#563e30', accent: '#a67c56', floor: 'cedar' };
     const w = plot.width, d = plot.depth, ox = plot.originX, oz = plot.originZ;
     const g = new THREE.Group();
@@ -520,13 +526,23 @@ export function buildOfficeScene(scene) {
       spawnCompanion(g, './assets/models/companion-cat.glb', ox - 3.6, 0.21, oz + 4.2, -0.2, 1.0);
 
     } else if (arch === 'train_station') {
-      // 04: Timber railway awning, station clock, emerald steam engine motif!
+      // 04: Timber railway awning, station clock, cinema tripod light, clapperboard & perched Owl!
       const clockFrame = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.16, 16), brassMat);
       clockFrame.position.set(ox, 2.95, backZ + 0.35); clockFrame.rotation.x = Math.PI / 2; g.add(clockFrame);
       const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.18, 16), toon({ color: 0xf6f0df }));
       clockFace.position.set(ox, 2.95, backZ + 0.35); clockFace.rotation.x = Math.PI / 2; g.add(clockFace);
       const loco = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 2.6, 14), leafMatA);
       loco.position.set(ox + 5.5, 1.05, backZ + 1.4); loco.rotation.z = Math.PI / 2; g.add(loco);
+      // Cinema softbox light tripod + vintage reel camera
+      const tripod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.18, 1.75, 6), espressoMat);
+      tripod.position.set(ox - 6.2, 0.96, oz + 3.6); tripod.castShadow = true; g.add(tripod);
+      const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.48, 0.52), espressoMat);
+      camBody.position.set(ox - 6.2, 1.88, oz + 3.6); g.add(camBody);
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.36, 10), brassMat);
+      lens.position.set(ox - 5.75, 1.88, oz + 3.6); lens.rotation.z = Math.PI / 2; g.add(lens);
+      const clap = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.46, 0.08), toon({ color: 0x2f2622 }));
+      clap.position.set(ox - 4.4, 0.45, oz + 4.4); clap.rotation.y = 0.35; g.add(clap);
+      spawnCompanion(g, './assets/models/companion-owl.glb', ox + 5.2, 1.82, backZ + 1.4, -0.3, 1.08);
       spawnCompanion(g, './assets/models/companion-cat.glb', ox - 2.0, 0.21, oz + 4.4, 0.6, 1.0);
     } else {
       // 08: Studio Cottage gallery pinboard + rug + flower box + cat
@@ -610,7 +626,7 @@ export function buildOfficeScene(scene) {
     for (const fm of fireMats) fm.emissiveIntensity = 1.9 + Math.sin(elapsed * 7.2) * 0.35;
     for (const cl of driftingClouds) {
       cl.position.x += cl.userData.speed * dt;
-      if (cl.position.x > 34) cl.position.x = -34;
+      if (cl.position.x > 46) cl.position.x = -46;
     }
     for (const p of pollenMotes) {
       p.position.y = p.userData.baseY + Math.sin(elapsed * p.userData.speed + p.userData.phase) * 0.28;

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "company-office": {
+      "command": "node",
+      "args": ["/REPLACE/WITH/ABSOLUTE/PATH/TO/company-swarm-plugin/mcp/company-mcp.mjs"]
+    }
+  }
+}

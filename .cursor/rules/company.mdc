@@ -1,0 +1,11 @@
+---
+description: Launch the /company 4-department Studio Ghibli 3D Swarm Campus with Smart Grill-Me staffing
+globs:
+alwaysApply: false
+---
+
+When the user asks for `/company` or a full multi-department company team:
+1. Follow `skills/company/SKILL.md` and `skills/company/references/roles.md`.
+2. Grill the user first on project type (Software, UI/UX, Game Dev, Video Dev, Full Launch), deliverables, scope, budget, and leadership mode.
+3. Call `company_recommend_staffing` (if `company-office` MCP is connected), let the user review the editable staffing table across the 4 default departments, then call `company_apply_staffing`.
+4. Execute Wave 1 (War Room PRD/stories/contracts) -> Wave 2 (disjoint department builds) -> Wave 3 (QA sign-off), mirroring progress via `company_update_agent` and `company_sync_plan`.

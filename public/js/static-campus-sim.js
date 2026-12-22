@@ -1,7 +1,8 @@
-// Zero-backend browser sandbox simulator for GitHub Pages / static hosting.
-// Mirrors server/roles.mjs + server/state-store.mjs + server/chat-responder.mjs with localStorage persistence.
+// Zero-backend browser sandbox simulator v4 for GitHub Pages / static hosting.
+// Mirrors 6-plot 4-default-department campus (15 agents), Smart Staffer, Move, Bulk Fire, and Archived Usage.
+import { recommendStaffing } from './staffing-advisor.js';
 
-const STORAGE_KEY = 'company_campus_static_v3';
+const STORAGE_KEY = 'company_campus_static_v4';
 
 const MODEL_PRICING = {
   'Gemini 4 Neon': { input: 2.5, output: 10.0, cacheRead: 0.35 },
@@ -16,10 +17,12 @@ function estimateCostUsd(modelName, u = {}) {
 }
 
 const BUILDING_SLOTS = [
-  { index: 0, originX: -12.5, originZ: -1.5, width: 20, depth: 15, doorSide: 'south' },
-  { index: 1, originX: 12.5, originZ: -1.5, width: 18, depth: 15, doorSide: 'south' },
-  { index: 2, originX: -12.5, originZ: 17.5, width: 18, depth: 14, doorSide: 'north' },
-  { index: 3, originX: 12.5, originZ: 17.5, width: 18, depth: 14, doorSide: 'north' },
+  { index: 0, originX: -23, originZ: -1.5, width: 19, depth: 14, doorSide: 'south' },
+  { index: 1, originX: 0, originZ: -1.5, width: 18, depth: 14, doorSide: 'south' },
+  { index: 2, originX: 23, originZ: -1.5, width: 18, depth: 14, doorSide: 'south' },
+  { index: 3, originX: -23, originZ: 17.5, width: 18, depth: 14, doorSide: 'north' },
+  { index: 4, originX: 0, originZ: 17.5, width: 18, depth: 14, doorSide: 'north' },
+  { index: 5, originX: 23, originZ: 17.5, width: 18, depth: 14, doorSide: 'north' },
 ];
 
 const BUILDING_LOCAL_DESKS = [
@@ -32,13 +35,13 @@ const BUILDING_LOCAL_DESKS = [
 ];
 
 const HQ_WAR_ROOM_LOCAL = [
-  { x: -7.0, z: -4.8, rotY: 0.3 }, { x: -5.2, z: -4.8, rotY: 0 }, { x: -3.4, z: -4.8, rotY: -0.3 },
-  { x: -7.0, z: -2.8, rotY: 2.8 }, { x: -5.2, z: -2.8, rotY: Math.PI }, { x: -3.4, z: -2.8, rotY: -2.8 },
+  { x: -7.0, z: -4.6, rotY: 0.3 }, { x: -5.2, z: -4.6, rotY: 0 }, { x: -3.4, z: -4.6, rotY: -0.3 },
+  { x: -7.0, z: -2.7, rotY: 2.8 }, { x: -5.2, z: -2.7, rotY: Math.PI }, { x: -3.4, z: -2.7, rotY: -2.8 },
 ];
 
 const HQ_LOUNGE_LOCAL = [
-  { x: -7.2, z: 4.1, rotY: 0.5 }, { x: -5.4, z: 4.9, rotY: -0.3 }, { x: -4.0, z: 3.7, rotY: 1.1 },
-  { x: -6.5, z: 5.4, rotY: -2.3 }, { x: -8.0, z: 5.1, rotY: 0.9 }, { x: -3.3, z: 5.3, rotY: -1.4 },
+  { x: -7.0, z: 3.9, rotY: 0.5 }, { x: -5.2, z: 4.7, rotY: -0.3 }, { x: -3.8, z: 3.6, rotY: 1.1 },
+  { x: -6.3, z: 5.1, rotY: -2.3 }, { x: -7.6, z: 4.8, rotY: 0.9 }, { x: -3.1, z: 5.0, rotY: -1.4 },
 ];
 
 const worldSlot = (plot, l) => ({ x: plot.originX + l.x, z: plot.originZ + l.z, rotY: l.rotY ?? Math.PI });
@@ -52,13 +55,29 @@ const allocateDesk = (plot, i) => {
 };
 
 const COMPANY_TEMPLATES = {
-  product_hq: { id: 'product_hq', label: 'Product Engineering HQ', archStyle: 'loft_hq', referenceArt: './assets/reference/01_company_office_cutaway.jpg', defaultPurpose: 'Core product engineering & /company swarm orchestration', palette: { wall: '#d1c9ab', roof: '#875a3d', trim: '#563e30', accent: '#a67c56', floor: 'cedar' }, starterTeam: [] },
+  product_hq: { id: 'product_hq', label: 'Software Development HQ', archStyle: 'loft_hq', referenceArt: './assets/reference/01_company_office_cutaway.jpg', defaultPurpose: 'Shared PM & PO coordination, architecture, full-stack engineering & QA', palette: { wall: '#d1c9ab', roof: '#875a3d', trim: '#563e30', accent: '#a67c56', floor: 'cedar' }, starterTeam: [] },
   ui_ux_agency: {
-    id: 'ui_ux_agency', label: 'Third-Party UI/UX Bakery & Cafe', archStyle: 'bakery_cafe', referenceArt: './assets/reference/02_seaside_bakery_cafe.jpg', defaultPurpose: 'External design systems, brand identity & interactive prototypes', palette: { wall: '#d1c9ab', roof: '#875a3d', trim: '#754d37', accent: '#835b3f', floor: 'terracotta' },
+    id: 'ui_ux_agency', label: 'UI/UX Design Studio', archStyle: 'bakery_cafe', referenceArt: './assets/reference/02_seaside_bakery_cafe.jpg', defaultPurpose: 'Design systems, brand identity, wireframes & interactive prototypes', palette: { wall: '#d1c9ab', roof: '#875a3d', trim: '#754d37', accent: '#835b3f', floor: 'terracotta' },
     starterTeam: [
-      { name: 'Kiki', title: 'Agency Creative Director', rolePreset: 'agency-creative', department: 'Studio', llmModel: 'Gemini 4 Neon', activity: 'Directing brand palette & art direction' },
-      { name: 'Haku', title: 'Design Systems Specialist', rolePreset: 'specialist', department: 'Studio', llmModel: 'Gemini 4 Neon', activity: 'Packaging reusable component tokens' },
-      { name: 'Chihiro', title: 'UI Motion Prototyper', rolePreset: 'designer', department: 'Studio', llmModel: 'Gemini 4 Hydrogen', activity: 'Choreographing micro-interaction transitions' },
+      { id: 'designer', name: 'Sora', title: 'UI/UX Lead', rolePreset: 'designer', department: 'UI/UX', llmModel: 'Gemini 4 Neon', activity: 'Defining design system tokens & layouts' },
+      { id: 'kiki', name: 'Kiki', title: 'Brand & Visual Designer', rolePreset: 'agency-creative', department: 'UI/UX', llmModel: 'Gemini 4 Neon', activity: 'Directing brand palette & art direction' },
+      { id: 'chihiro', name: 'Chihiro', title: 'Motion & Prototype Designer', rolePreset: 'specialist', department: 'UI/UX', llmModel: 'Gemini 4 Hydrogen', activity: 'Choreographing micro-interaction transitions' },
+    ],
+  },
+  game_dev_studio: {
+    id: 'game_dev_studio', label: 'Game Development Studio', archStyle: 'greenhouse', referenceArt: './assets/reference/03_treetop_greenhouse.jpg', defaultPurpose: 'Game mechanics, playable gameplay programming & 3D level art', palette: { wall: '#d4d7c0', roof: '#596946', trim: '#4e4332', accent: '#7c9e82', floor: 'cedar' },
+    starterTeam: [
+      { id: 'game-designer', name: 'Haku', title: 'Game Designer', rolePreset: 'game-designer', department: 'Game Dev', llmModel: 'Gemini 4 Neon', activity: 'Balancing core loop, pacing & progression' },
+      { id: 'gameplay-dev', name: 'Pazu', title: 'Gameplay Programmer', rolePreset: 'gameplay-dev', department: 'Game Dev', llmModel: 'Gemini 4 Carbon', activity: 'Coding player physics, controls & state machine' },
+      { id: 'game-artist', name: 'Mei', title: '3D & Level Artist', rolePreset: 'game-artist', department: 'Game Dev', llmModel: 'Gemini 4 Hydrogen', activity: 'Sculpting stylized props, shaders & levels' },
+    ],
+  },
+  video_dev_studio: {
+    id: 'video_dev_studio', label: 'Video Development Studio', archStyle: 'train_station', referenceArt: './assets/reference/04_mountain_train_station_sunset.jpg', defaultPurpose: 'Storyboarding, motion/VFX editing, trailers & audio post-production', palette: { wall: '#d1c9ab', roof: '#563e30', trim: '#44352b', accent: '#d48224', floor: 'cedar' },
+    starterTeam: [
+      { id: 'video-director', name: 'Howl', title: 'Video Director & Scriptwriter', rolePreset: 'video-director', department: 'Video Dev', llmModel: 'Gemini 4 Neon', activity: 'Drafting shot list, script & trailer pacing' },
+      { id: 'vfx-editor', name: 'Sophie', title: 'Motion & VFX Editor', rolePreset: 'vfx-editor', department: 'Video Dev', llmModel: 'Gemini 4 Hydrogen', activity: 'Cutting timeline sequences, titles & color grade' },
+      { id: 'sound-producer', name: 'Fio', title: 'Sound & Post Producer', rolePreset: 'sound-producer', department: 'Video Dev', llmModel: 'Gemini 4 Hydrogen', activity: 'Mixing voiceover, foley SFX & music stems' },
     ],
   },
   security_firm: {
@@ -71,14 +90,14 @@ const COMPANY_TEMPLATES = {
   marketing_studio: {
     id: 'marketing_studio', label: 'Growth Cottage Studio', archStyle: 'studio_cottage', referenceArt: './assets/reference/08_studio_cottage_exterior.jpg', defaultPurpose: 'Campaign storytelling, launch copy & conversion experiments', palette: { wall: '#f6f0df', roof: '#875a3d', trim: '#563e30', accent: '#835b3f', floor: 'cedar' },
     starterTeam: [
-      { name: 'Sophie', title: 'Growth Strategist', rolePreset: 'pm', department: 'Leadership', llmModel: 'Gemini 4 Neon', activity: 'Drafting launch positioning & landing hook' },
-      { name: 'Howl', title: 'Brand Copywriter', rolePreset: 'agency-creative', department: 'Studio', llmModel: 'Gemini 4 Hydrogen', activity: 'Writing release story & onboarding copy' },
+      { name: 'Lin', title: 'Growth Strategist', rolePreset: 'pm', department: 'Leadership', llmModel: 'Gemini 4 Neon', activity: 'Drafting launch positioning & landing hook' },
+      { name: 'Nausicaa', title: 'Brand Copywriter', rolePreset: 'agency-creative', department: 'Studio', llmModel: 'Gemini 4 Hydrogen', activity: 'Writing release story & onboarding copy' },
     ],
   },
   ai_research_lab: {
     id: 'ai_research_lab', label: 'AI Greenhouse & Research Lab', archStyle: 'greenhouse', referenceArt: './assets/reference/03_treetop_greenhouse.jpg', defaultPurpose: 'Prompt evaluations, benchmarks & experimental agent workflows', palette: { wall: '#d4d7c0', roof: '#596946', trim: '#4e4332', accent: '#7c9e82', floor: 'cedar' },
     starterTeam: [
-      { name: 'Pazu', title: 'Eval Scientist', rolePreset: 'architect', department: 'Leadership', llmModel: 'Gemini 4 Carbon', activity: 'Benchmarking agent accuracy & latency' },
+      { name: 'Yubaba', title: 'Eval Scientist', rolePreset: 'architect', department: 'Leadership', llmModel: 'Gemini 4 Carbon', activity: 'Benchmarking agent accuracy & latency' },
       { name: 'Sheeta', title: 'Research Engineer', rolePreset: 'specialist', department: 'Engineering', llmModel: 'Gemini 4 Neon', activity: 'Curating golden evaluation datasets' },
     ],
   },
@@ -86,12 +105,12 @@ const COMPANY_TEMPLATES = {
     id: 'devops_ops', label: 'Mountain Rail DevOps Station', archStyle: 'train_station', referenceArt: './assets/reference/04_mountain_train_station_sunset.jpg', defaultPurpose: 'Deployments, observability, CI/CD pipelines & uptime SLA', palette: { wall: '#d1c9ab', roof: '#563e30', trim: '#44352b', accent: '#596946', floor: 'cedar' },
     starterTeam: [
       { name: 'Marco', title: 'SRE Lead', rolePreset: 'backend-dev', department: 'Engineering', llmModel: 'Gemini 4 Carbon', activity: 'Checking static & container readiness' },
-      { name: 'Fio', title: 'Release Engineer', rolePreset: 'worker', department: 'Engineering', llmModel: 'Gemini 4 Hydrogen', activity: 'Automating build & smoke checks' },
+      { name: 'Curtis', title: 'Release Engineer', rolePreset: 'worker', department: 'Engineering', llmModel: 'Gemini 4 Hydrogen', activity: 'Automating build & smoke checks' },
     ],
   },
   custom: {
     id: 'custom', label: 'Custom Cottage Company', archStyle: 'studio_cottage', referenceArt: './assets/reference/08_studio_cottage_exterior.jpg', defaultPurpose: 'Custom specialized department or third-party partner studio', palette: { wall: '#f6f0df', roof: '#875a3d', trim: '#563e30', accent: '#a67c56', floor: 'cedar' },
-    starterTeam: [{ name: 'Mei', title: 'Partner Lead', rolePreset: 'agency-creative', department: 'Leadership', llmModel: 'Gemini 4 Neon', activity: 'Setting up custom partner workflow' }],
+    starterTeam: [{ name: 'Arrietty', title: 'Partner Lead', rolePreset: 'agency-creative', department: 'Leadership', llmModel: 'Gemini 4 Neon', activity: 'Setting up custom partner workflow' }],
   },
 };
 
@@ -99,25 +118,29 @@ const HIRE_ROLE_PRESETS = {
   pm: { label: 'Product Manager', department: 'Leadership', model: './assets/models/pm.glb', portrait: './assets/portraits/pm.png', accent: '#d98a2b', screenType: 'prd', defaultModel: 'Gemini 4 Neon' },
   po: { label: 'Product Owner', department: 'Leadership', model: './assets/models/po.glb', portrait: './assets/portraits/po.png', accent: '#448660', screenType: 'prd', defaultModel: 'Gemini 4 Neon' },
   architect: { label: 'Tech Lead / Architect', department: 'Leadership', model: './assets/models/architect.glb', portrait: './assets/portraits/architect.png', accent: '#48b2c4', screenType: 'code', defaultModel: 'Gemini 4 Carbon' },
-  designer: { label: 'UI/UX Designer', department: 'Studio', model: './assets/models/designer.glb', portrait: './assets/portraits/designer.png', accent: '#ce624c', screenType: 'design', defaultModel: 'Gemini 4 Neon' },
-  'frontend-dev': { label: 'Frontend Developer', department: 'Engineering', model: './assets/models/frontend-dev.glb', portrait: './assets/portraits/frontend-dev.png', accent: '#3a8a8e', screenType: 'diff', defaultModel: 'Gemini 4 Hydrogen' },
-  'backend-dev': { label: 'Backend Developer', department: 'Engineering', model: './assets/models/backend-dev.glb', portrait: './assets/portraits/backend-dev.png', accent: '#4a688e', screenType: 'code', defaultModel: 'Gemini 4 Carbon' },
-  worker: { label: 'General Worker', department: 'Engineering', model: './assets/models/worker.glb', portrait: './assets/portraits/worker.png', accent: '#888e4a', screenType: 'terminal', defaultModel: 'Gemini 4 Hydrogen' },
+  designer: { label: 'UI/UX Designer', department: 'UI/UX', model: './assets/models/designer.glb', portrait: './assets/portraits/designer.png', accent: '#ce624c', screenType: 'design', defaultModel: 'Gemini 4 Neon' },
+  'frontend-dev': { label: 'Frontend Developer', department: 'Software Dev', model: './assets/models/frontend-dev.glb', portrait: './assets/portraits/frontend-dev.png', accent: '#3a8a8e', screenType: 'diff', defaultModel: 'Gemini 4 Hydrogen' },
+  'backend-dev': { label: 'Backend Developer', department: 'Software Dev', model: './assets/models/backend-dev.glb', portrait: './assets/portraits/backend-dev.png', accent: '#4a688e', screenType: 'code', defaultModel: 'Gemini 4 Carbon' },
+  worker: { label: 'General Worker', department: 'Software Dev', model: './assets/models/worker.glb', portrait: './assets/portraits/worker.png', accent: '#888e4a', screenType: 'terminal', defaultModel: 'Gemini 4 Hydrogen' },
   'qa-verifier': { label: 'QA Verifier', department: 'Verification', model: './assets/models/qa-verifier.glb', portrait: './assets/portraits/qa-verifier.png', accent: '#3ea86c', screenType: 'qa', defaultModel: 'Gemini 4 Neon' },
-  'overflow-dev': { label: 'Swarm Developer', department: 'Engineering', model: './assets/models/overflow-dev.glb', portrait: './assets/portraits/overflow-dev.png', accent: '#4e92ba', screenType: 'code', defaultModel: 'Gemini 4 Hydrogen' },
-  'agency-creative': { label: 'Agency Creative', department: 'Studio', model: './assets/models/agency-creative.glb', portrait: './assets/portraits/agency-creative.png', accent: '#6c926c', screenType: 'design', defaultModel: 'Gemini 4 Neon' },
-  specialist: { label: 'Custom Specialist', department: 'Engineering', model: './assets/models/specialist.glb', portrait: './assets/portraits/specialist.png', accent: '#e0a84a', screenType: 'code', defaultModel: 'Gemini 4 Helium' },
+  'overflow-dev': { label: 'Swarm Developer', department: 'Software Dev', model: './assets/models/overflow-dev.glb', portrait: './assets/portraits/overflow-dev.png', accent: '#4e92ba', screenType: 'code', defaultModel: 'Gemini 4 Hydrogen' },
+  'agency-creative': { label: 'Brand & Visual Designer', department: 'UI/UX', model: './assets/models/agency-creative.glb', portrait: './assets/portraits/agency-creative.png', accent: '#6c926c', screenType: 'design', defaultModel: 'Gemini 4 Neon' },
+  specialist: { label: 'Custom Specialist', department: 'Studio', model: './assets/models/specialist.glb', portrait: './assets/portraits/specialist.png', accent: '#e0a84a', screenType: 'code', defaultModel: 'Gemini 4 Helium' },
+  'game-designer': { label: 'Game Designer', department: 'Game Dev', model: './assets/models/overflow-dev.glb', portrait: './assets/portraits/overflow-dev.png', accent: '#4e92ba', screenType: 'design', defaultModel: 'Gemini 4 Neon' },
+  'gameplay-dev': { label: 'Gameplay Programmer', department: 'Game Dev', model: './assets/models/worker.glb', portrait: './assets/portraits/worker.png', accent: '#596946', screenType: 'code', defaultModel: 'Gemini 4 Carbon' },
+  'game-artist': { label: '3D & Level Artist', department: 'Game Dev', model: './assets/models/designer.glb', portrait: './assets/portraits/designer.png', accent: '#ce624c', screenType: 'design', defaultModel: 'Gemini 4 Hydrogen' },
+  'video-director': { label: 'Video Director & Scriptwriter', department: 'Video Dev', model: './assets/models/pm.glb', portrait: './assets/portraits/pm.png', accent: '#d98a2b', screenType: 'prd', defaultModel: 'Gemini 4 Neon' },
+  'vfx-editor': { label: 'Motion & VFX Editor', department: 'Video Dev', model: './assets/models/specialist.glb', portrait: './assets/portraits/specialist.png', accent: '#e0a84a', screenType: 'diff', defaultModel: 'Gemini 4 Hydrogen' },
+  'sound-producer': { label: 'Sound & Post Producer', department: 'Video Dev', model: './assets/models/po.glb', portrait: './assets/portraits/po.png', accent: '#448660', screenType: 'terminal', defaultModel: 'Gemini 4 Hydrogen' },
 };
 
 const CORE_SPECS = [
-  { id: 'pm', name: 'Elena', title: 'Product Manager', department: 'Leadership', rolePreset: 'pm', deskLocal: { x: -7.0, z: 0.7, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', activity: 'Refining launch roadmap & cross-company briefs' },
-  { id: 'po', name: 'Maya', title: 'Product Owner', department: 'Leadership', rolePreset: 'po', deskLocal: { x: -3.5, z: 0.7, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', activity: 'Grooming Sprint stories & partner handoffs' },
-  { id: 'architect', name: 'Marcus', title: 'Tech Lead / Architect', department: 'Leadership', rolePreset: 'architect', deskLocal: { x: 0.5, z: -0.9, rotY: Math.PI }, defaultModel: 'Gemini 4 Carbon', activity: 'Reviewing module contracts & multi-building state' },
-  { id: 'designer', name: 'Sora', title: 'UI/UX Designer', department: 'Studio', rolePreset: 'designer', deskLocal: { x: 0.5, z: -4.2, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', activity: 'Coordinating Ghibli palette tokens with Atelier Sora' },
-  { id: 'frontend-dev', name: 'Leo', title: 'Frontend Developer', department: 'Engineering', rolePreset: 'frontend-dev', deskLocal: { x: 4.1, z: -0.9, rotY: Math.PI }, defaultModel: 'Gemini 4 Hydrogen', activity: 'Building Ghibli 16-bit chibi cutaway campus' },
-  { id: 'backend-dev', name: 'Devon', title: 'Backend Developer', department: 'Engineering', rolePreset: 'backend-dev', deskLocal: { x: 4.1, z: 2.6, rotY: Math.PI }, defaultModel: 'Gemini 4 Carbon', activity: 'Wiring Hire/Fire, Buildings & Usage Ledger APIs' },
-  { id: 'worker', name: 'Sam', title: 'General Worker', department: 'Engineering', rolePreset: 'worker', deskLocal: { x: 0.5, z: 2.6, rotY: Math.PI }, defaultModel: 'Gemini 4 Hydrogen', activity: 'Running Ubuntu Blender 4.0 chibi rig exports' },
-  { id: 'qa-verifier', name: 'Nora', title: 'QA Verifier', department: 'Verification', rolePreset: 'qa-verifier', deskLocal: { x: 7.4, z: -3.4, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', activity: 'Auditing campus tests, usage totals & WebGL health' },
+  { id: 'pm', name: 'Elena', title: 'Product Manager', department: 'Leadership', rolePreset: 'pm', deskLocal: { x: -6.2, z: 0.7, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', activity: 'Coordinating shared roadmap across all 4 departments' },
+  { id: 'po', name: 'Maya', title: 'Product Owner', department: 'Leadership', rolePreset: 'po', deskLocal: { x: -2.8, z: 0.7, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', activity: 'Grooming Sprint stories across Software, UI/UX, Game & Video' },
+  { id: 'architect', name: 'Marcus', title: 'Tech Lead / Architect', department: 'Leadership', rolePreset: 'architect', deskLocal: { x: 0.8, z: -0.9, rotY: Math.PI }, defaultModel: 'Gemini 4 Carbon', activity: 'Designing 12-tool MCP & cross-platform adapter architecture' },
+  { id: 'frontend-dev', name: 'Leo', title: 'Frontend Developer', department: 'Software Dev', rolePreset: 'frontend-dev', deskLocal: { x: 4.4, z: -0.9, rotY: Math.PI }, defaultModel: 'Gemini 4 Hydrogen', activity: 'Building 6-plot Ghibli campus, Smart Staffer & Team Manager' },
+  { id: 'backend-dev', name: 'Devon', title: 'Backend Developer', department: 'Software Dev', rolePreset: 'backend-dev', deskLocal: { x: 4.4, z: 2.6, rotY: Math.PI }, defaultModel: 'Gemini 4 Carbon', activity: 'Shipping Streamable HTTP + SSE Remote MCP with Bearer auth' },
+  { id: 'qa-verifier', name: 'Nora', title: 'QA Verifier', department: 'Verification', rolePreset: 'qa-verifier', deskLocal: { x: 6.8, z: -2.8, rotY: Math.PI }, defaultModel: 'Gemini 4 Neon', activity: 'Auditing all 4 departments, Remote MCP & .zip release bundles' },
 ];
 
 const slugify = (s = '') => String(s).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || `id-${Date.now().toString(36)}`;
@@ -132,23 +155,30 @@ function makeUsage(inputTokens, outputTokens, cacheReadTokens, toolCalls, active
 
 function defaultScreen(rolePreset, title = '') {
   switch (rolePreset) {
-    case 'pm': return { screenType: 'prd', screenTitle: 'docs/campus-roadmap.md', screenLines: ['# Multi-Building Campus PRD', '● Main Product HQ — core app & APIs', '● Atelier Sora — 3rd-party UI/UX partner', '○ Add Observatory / Greenhouse / Rail', '○ Track per-agent token & cost ledger'] };
-    case 'po': return { screenType: 'prd', screenTitle: 'backlog/sprint-02.md', screenLines: ['Sprint 02 — Chibi Campus', '[DONE] S1  1:2 Chibi rigs & companions', '[DONE] S2  Cutaway multi-building plaza', '[PROG] S3  Hire & fire agents live', '[PROG] S4  Per-agent token & USD ledger'] };
-    case 'architect': return { screenType: 'code', screenTitle: 'server/state-store.mjs', screenLines: ['export interface CompanyBuilding {', '  id: string; plotIndex: number;', '  archStyle: string; purpose: string;', '}', '// Fired agents keep archived spend'] };
+    case 'pm': return { screenType: 'prd', screenTitle: 'docs/campus-roadmap.md', screenLines: ['# 4-Department Campus PRD', '● Software Dev HQ (Shared PM & PO)', '● UI/UX Design Studio', '● Game Dev Studio', '● Video Dev Studio'] };
+    case 'po': return { screenType: 'prd', screenTitle: 'backlog/sprint-03.md', screenLines: ['Sprint 03 — v2.0 Multi-Dept Campus', '[DONE] S1  6-plot cobblestone village', '[PROG] S2  Smart Grill-Me Staffer', '[PROG] S3  Quick-Fire & Team Manager', '[ QA ] S4  Remote Cloud MCP (/mcp,/sse)'] };
+    case 'architect': return { screenType: 'code', screenTitle: 'server/mcp-tools.mjs', screenLines: ['export const MCP_TOOLS = [', '  // 10 core + 2 staffing tools', '  "company_recommend_staffing",', '  "company_apply_staffing",', '];'] };
     case 'designer':
-    case 'agency-creative': return { screenType: 'design', screenTitle: 'atelier/STYLE_GUIDE.md', screenLines: ['PALETTE: Studio Ghibli 16-Bit', 'SWATCH #44352B  Espresso Outline', 'SWATCH #875A3D  Terracotta Brick', 'SWATCH #596946  Forest Moss', 'SWATCH #F6F0DF  Cream Canvas'] };
-    case 'frontend-dev': return { screenType: 'diff', screenTitle: 'public/js/scene-builder.js', screenLines: ['+ addArchedWindow();', '+ spawnCompanion(cat.glb);', '+ spawnCompanion(owl.glb);', '+ toggle16BitPixelMode();'] };
-    case 'backend-dev': return { screenType: 'code', screenTitle: 'server/office-server.mjs', screenLines: ['POST /api/companies', 'POST /api/agents/hire', 'POST /api/agents/:id/fire', 'GET  /api/usage'] };
-    case 'worker': return { screenType: 'terminal', screenTitle: 'bash — ghibli-pipeline', screenLines: ['$ blender -b -P blender_build_characters.py', '11/11 chibi rigs + 2 companions OK', '[PASS] #44352B inverted hull baked'] };
-    case 'qa-verifier': return { screenType: 'qa', screenTitle: 'qa/campus-checks.log', screenLines: ['[PASS] 11/11 GLB rigs valid', '[PASS] 2/2 cat & owl rigs valid', '[PASS] 6/6 plugin tests passing', '[PASS] Static GitHub Pages ready'] };
-    default: return { screenType: 'code', screenTitle: `notes/${slugify(title || 'specialist')}.md`, screenLines: [`# ${title || 'Specialist'} Active Brief`, 'Ready for 1-on-1 desk chat, building', 'handoffs, and live token tracking!'] };
+    case 'agency-creative': return { screenType: 'design', screenTitle: 'ui-ux/ghibli-tokens.json', screenLines: ['PALETTE: Studio Ghibli 16-Bit', 'SWATCH #F6F0DF  Parchment Surface', 'SWATCH #44352B  Espresso Ink', 'SWATCH #875A3D  Terracotta Roof', 'SWATCH #596946  Forest Moss'] };
+    case 'frontend-dev': return { screenType: 'diff', screenTitle: 'public/js/app.js', screenLines: ['+ renderInlineFireButton(row);', '+ openTeamManagerModal();', '+ openSmartStafferWizard();', '+ openDownloadPlatformModal();'] };
+    case 'backend-dev': return { screenType: 'code', screenTitle: 'server/office-server.mjs', screenLines: ['POST /mcp // Streamable HTTP', 'GET  /sse // Legacy SSE MCP', 'POST /api/staffing/recommend', 'POST /api/agents/bulk-fire'] };
+    case 'qa-verifier': return { screenType: 'qa', screenTitle: 'qa/v2-campus-checks.log', screenLines: ['[PASS] 11/11 GLB rigs valid', '[PASS] 4 depts / 15 agents live', '[PASS] Static GitHub Pages v2.0', '[PASS] Downloadable .zip bundles'] };
+    case 'game-designer': return { screenType: 'design', screenTitle: 'game/core-loop-gdd.md', screenLines: ['# Cozy Village Platformer GDD', 'Loop: Explore -> Collect -> Upgrade', 'Controls: WASD + Jump + Glide', 'Pacing: 3-min discovery arcs'] };
+    case 'gameplay-dev': return { screenType: 'code', screenTitle: 'game/player_controller.gd', screenLines: ['extends CharacterBody3D', 'const SPEED := 6.5', 'func _physics_process(delta):', '  move_and_slide()'] };
+    case 'game-artist': return { screenType: 'design', screenTitle: 'game/shaders/ghibli_toon.gdshader', screenLines: ['shader_type spatial;', 'uniform vec4 ink_color = #44352B;', '// 3-band sunlit cel shading'] };
+    case 'video-director': return { screenType: 'prd', screenTitle: 'video/trailer-storyboard.md', screenLines: ['# Launch Trailer — 0:45 Cut', '00:00 Aerial campus flyover', '00:12 Smart Staffer picks 4 depts', '00:24 16-Bit toggle & desk chat'] };
+    case 'vfx-editor': return { screenType: 'diff', screenTitle: 'video/timeline/edit_v04.edl', screenLines: ['SHOT_01 Campus crane', '+ LUT: Ghibli_Warm_Afternoon.cube', '+ TRANS: Soft iris dissolve (12f)'] };
+    case 'sound-producer': return { screenType: 'terminal', screenTitle: 'audio/mix-master.log', screenLines: ['STEM 1: Acoustic Guitar -14.2 LUFS', 'STEM 2: Kalimba         -16.8 LUFS', 'MASTER: 48kHz / 24-bit WAV [READY]'] };
+    default: return { screenType: 'code', screenTitle: `notes/${slugify(title || 'specialist')}.md`, screenLines: [`# ${title || 'Specialist'} Active Brief`, 'Ready for 1-on-1 desk chat, moves,', 'and Smart Staffing updates!'] };
   }
 }
 
 function buildDefaultState() {
   const companies = {
-    'main-hq': { id: 'main-hq', name: 'Main Product HQ', purpose: 'Core Product Engineering & /company Swarm HQ', template: 'product_hq', archStyle: 'loft_hq', plotIndex: 0, isDefault: true, palette: { ...COMPANY_TEMPLATES.product_hq.palette }, createdAt: nowIso() },
-    'atelier-sora': { id: 'atelier-sora', name: 'Atelier Sora', purpose: 'Third-Party UI/UX & Bakery Design Agency', template: 'ui_ux_agency', archStyle: 'bakery_cafe', plotIndex: 1, isDefault: false, palette: { ...COMPANY_TEMPLATES.ui_ux_agency.palette }, createdAt: nowIso() },
+    'main-hq': { id: 'main-hq', name: 'Software Development HQ', purpose: COMPANY_TEMPLATES.product_hq.defaultPurpose, template: 'product_hq', archStyle: 'loft_hq', plotIndex: 0, isDefault: true, palette: { ...COMPANY_TEMPLATES.product_hq.palette }, createdAt: nowIso() },
+    'ui-ux-studio': { id: 'ui-ux-studio', name: 'UI/UX Design Studio', purpose: COMPANY_TEMPLATES.ui_ux_agency.defaultPurpose, template: 'ui_ux_agency', archStyle: 'bakery_cafe', plotIndex: 1, isDefault: false, palette: { ...COMPANY_TEMPLATES.ui_ux_agency.palette }, createdAt: nowIso() },
+    'game-dev-studio': { id: 'game-dev-studio', name: 'Game Development Studio', purpose: COMPANY_TEMPLATES.game_dev_studio.defaultPurpose, template: 'game_dev_studio', archStyle: 'greenhouse', plotIndex: 2, isDefault: false, palette: { ...COMPANY_TEMPLATES.game_dev_studio.palette }, createdAt: nowIso() },
+    'video-dev-studio': { id: 'video-dev-studio', name: 'Video Development Studio', purpose: COMPANY_TEMPLATES.video_dev_studio.defaultPurpose, template: 'video_dev_studio', archStyle: 'train_station', plotIndex: 3, isDefault: false, palette: { ...COMPANY_TEMPLATES.video_dev_studio.palette }, createdAt: nowIso() },
   };
   const agents = {};
   const directChats = {};
@@ -166,51 +196,65 @@ function buildDefaultState() {
       currentActivity: s.activity, spokenStatus: `Right now I'm ${s.activity.charAt(0).toLowerCase()}${s.activity.slice(1)}.`,
       activeFile: scr.screenTitle, screenType: scr.screenType, screenTitle: scr.screenTitle, screenLines: scr.screenLines,
       llmModel: s.defaultModel, brief: s.activity,
-      usage: makeUsage(3200 + idx * 940, 1100 + idx * 380, 6400 + idx * 1400, 4 + idx * 2, 180 + idx * 45, s.id === 'po' ? 95 : 20, s.defaultModel),
-      unreadCount: 0, recentEvents: [{ ts: nowIso(), kind: 'status', text: `${s.name} settled in at Main Product HQ` }],
+      usage: makeUsage(3200 + idx * 840, 1100 + idx * 340, 6200 + idx * 1200, 4 + idx * 2, 180 + idx * 40, s.id === 'po' ? 90 : 18, s.defaultModel),
+      unreadCount: 0, recentEvents: [{ ts: nowIso(), kind: 'status', text: `${s.name} settled in at Software Development HQ` }],
     };
-    directChats[s.id] = [{ id: uid(), sender: 'agent', text: `Welcome to **Main Product HQ**! I'm **${s.name}** (${s.title}). Ask about my status, token usage, or test hiring/building right in this browser sandbox!`, deliveryStatus: 'instant', ts: nowIso() }];
+    directChats[s.id] = [{ id: uid(), sender: 'agent', text: `Welcome to **Software Development HQ**! I'm **${s.name}** (${s.title}). Try **🔥 Fire**, **🧠 Staff**, **👥 Team**, or **⬇ Plugin** right from the bar!`, deliveryStatus: 'instant', ts: nowIso() }];
   });
 
-  COMPANY_TEMPLATES.ui_ux_agency.starterTeam.forEach((m, i) => {
-    const id = slugify(m.name);
-    const preset = HIRE_ROLE_PRESETS[m.rolePreset];
-    const coords = allocateDesk(BUILDING_SLOTS[1], i);
-    const scr = defaultScreen(m.rolePreset, m.title);
-    agents[id] = {
-      id, name: m.name, title: m.title, department: m.department, rolePreset: m.rolePreset, companyId: 'atelier-sora',
-      accent: preset.accent, model: preset.model, portrait: preset.portrait, ...coords,
-      status: i === 2 ? 'waiting' : 'working', targetZone: i === 2 ? 'lounge' : 'desk', zoneSlot: i,
-      currentActivity: m.activity, spokenStatus: `At Atelier Sora, I'm ${m.activity.charAt(0).toLowerCase()}${m.activity.slice(1)}.`,
-      activeFile: scr.screenTitle, screenType: scr.screenType, screenTitle: scr.screenTitle, screenLines: scr.screenLines,
-      llmModel: m.llmModel, brief: m.activity,
-      usage: makeUsage(2400 + i * 700, 900 + i * 280, 4100 + i * 900, 3 + i, 140 + i * 30, i === 2 ? 120 : 15, m.llmModel),
-      unreadCount: 0, recentEvents: [{ ts: nowIso(), kind: 'status', text: `${m.name} joined Atelier Sora` }],
-    };
-    directChats[id] = [{ id: uid(), sender: 'agent', text: `Hello from **Atelier Sora**! I'm **${m.name}** (${m.title}). We're your external UI/UX bakery & studio across the plaza — ask about my work or tokens!`, deliveryStatus: 'instant', ts: nowIso() }];
-  });
+  const seeds = [
+    { companyId: 'ui-ux-studio', plotIndex: 1, key: 'ui_ux_agency', label: 'UI/UX Design Studio' },
+    { companyId: 'game-dev-studio', plotIndex: 2, key: 'game_dev_studio', label: 'Game Development Studio' },
+    { companyId: 'video-dev-studio', plotIndex: 3, key: 'video_dev_studio', label: 'Video Development Studio' },
+  ];
+  for (const seed of seeds) {
+    COMPANY_TEMPLATES[seed.key].starterTeam.forEach((m, i) => {
+      const id = m.id || slugify(m.name);
+      const preset = HIRE_ROLE_PRESETS[m.rolePreset];
+      const coords = allocateDesk(BUILDING_SLOTS[seed.plotIndex], i);
+      const scr = defaultScreen(m.rolePreset, m.title);
+      const isIdle = seed.companyId === 'ui-ux-studio' && i === 2;
+      agents[id] = {
+        id, name: m.name, title: m.title, department: m.department, rolePreset: m.rolePreset, companyId: seed.companyId,
+        accent: preset.accent, model: preset.model, portrait: preset.portrait, ...coords,
+        status: isIdle ? 'waiting' : 'working', targetZone: isIdle ? 'lounge' : 'desk', zoneSlot: i % 6,
+        currentActivity: m.activity, spokenStatus: `At ${seed.label}, I'm ${m.activity.charAt(0).toLowerCase()}${m.activity.slice(1)}.`,
+        activeFile: scr.screenTitle, screenType: scr.screenType, screenTitle: scr.screenTitle, screenLines: scr.screenLines,
+        llmModel: m.llmModel, brief: m.activity,
+        usage: makeUsage(2200 + i * 650, 840 + i * 260, 3800 + i * 800, 3 + i, 120 + i * 30, isIdle ? 110 : 15, m.llmModel),
+        unreadCount: 0, recentEvents: [{ ts: nowIso(), kind: 'status', text: `${m.name} joined ${seed.label}` }],
+      };
+      directChats[id] = [{ id: uid(), sender: 'agent', text: `Hello from **${seed.label}**! I'm **${m.name}** (${m.title}). Ask about my progress, usage, or fire/move me in **Team**!`, deliveryStatus: 'instant', ts: nowIso() }];
+    });
+  }
 
   return {
-    version: 2,
+    version: 3,
     mode: 'demo',
     lighting: 'day',
     serverHealth: 'ok',
-    project: { name: 'Ghibli Multi-Company Campus', mission: 'Interactive Studio Ghibli 16-bit chibi campus (GitHub Pages Sandbox)', phase: 'Interactive Web Sandbox' },
+    maxWorkers: 20,
+    project: { name: 'Ghibli 4-Dept Campus', mission: 'Coordinate Software HQ (shared PM & PO), UI/UX Studio, Game Dev Studio, and Video Dev Studio.', phase: 'Interactive Web Sandbox (v2.0)' },
     plan: {
       columns: ['backlog', 'in_progress', 'qa', 'done'],
       stories: [
-        { id: 'S1', title: '1:2 chibi rigs with #44352B espresso outlines', status: 'done', owner: 'worker', companyId: 'main-hq', acceptance: ['11/11 role GLBs', 'Calico cat & owl companions'] },
-        { id: 'S2', title: 'Cutaway multi-building plaza & 16-Bit mode', status: 'done', owner: 'frontend-dev', companyId: 'main-hq', acceptance: ['Arched windows & brick oven', 'Nearest-neighbor pixel toggle'] },
-        { id: 'S3', title: 'Hire/fire agents & Usage Cost Ledger', status: 'in_progress', owner: 'backend-dev', companyId: 'main-hq', acceptance: ['Archived spend for dismissed agents'] },
-        { id: 'S4', title: 'Bakery & UI token handoffs', status: 'in_progress', owner: 'kiki', companyId: 'atelier-sora', acceptance: ['Cross-plaza collaboration'] },
-        { id: 'S5', title: 'Public GitHub Pages static release', status: 'qa', owner: 'qa-verifier', companyId: 'main-hq', acceptance: ['Zero 404s & zero backend required'] },
+        { id: 'S1', title: '6-plot campus with 4 active default departments', status: 'done', owner: 'frontend-dev', companyId: 'main-hq', acceptance: ['15 agents active', '2 open plots reserved'] },
+        { id: 'S2', title: 'Smart Grill-Me Staffer & editable plan checklist', status: 'in_progress', owner: 'pm', companyId: 'main-hq', acceptance: ['Auto-staffs campus live'] },
+        { id: 'S3', title: 'Inline Quick-Fire & Manage Team modal', status: 'in_progress', owner: 'frontend-dev', companyId: 'main-hq', acceptance: ['Fire on every roster row', 'Move & Close Dept'] },
+        { id: 'S4', title: 'UI/UX design system & motion tokens', status: 'in_progress', owner: 'designer', companyId: 'ui-ux-studio', acceptance: ['Ghibli parchment tokens'] },
+        { id: 'S5', title: 'Playable game loop & stylized 3D level', status: 'in_progress', owner: 'game-designer', companyId: 'game-dev-studio', acceptance: ['GDD + player controller'] },
+        { id: 'S6', title: 'Launch trailer script, VFX & audio mix', status: 'qa', owner: 'video-director', companyId: 'video-dev-studio', acceptance: ['45s storyboard & stems'] },
       ],
     },
     companies,
     agents,
     archivedUsage: [],
     directChats,
-    boardMessages: [{ id: uid(), from: 'pm', text: '@kiki Sending brief across the plaza — welcome to the interactive GitHub Pages campus!', ts: nowIso() }],
+    boardMessages: [
+      { id: uid(), from: 'pm', text: '@designer Sharing v2.0 brief across all 4 departments — welcome to the live sandbox!', ts: nowIso() },
+      { id: uid(), from: 'game-designer', text: '@gameplay-dev Core loop GDD synced!', ts: nowIso() },
+      { id: uid(), from: 'video-director', text: '@vfx-editor 45s launch trailer shot list ready!', ts: nowIso() },
+    ],
   };
 }
 
@@ -219,7 +263,7 @@ export function createStaticCampusSim(onEvent) {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     state = saved ? JSON.parse(saved) : buildDefaultState();
-    if (!state?.companies || !state?.agents) state = buildDefaultState();
+    if (!state?.companies || !state?.agents || state.version !== 3) state = buildDefaultState();
   } catch {
     state = buildDefaultState();
   }
@@ -237,14 +281,14 @@ export function createStaticCampusSim(onEvent) {
     for (const a of list) {
       totalTokens += a.usage?.totalTokens || 0;
       estimatedCostUsd += a.usage?.estimatedCostUsd || 0;
-      if (['working', 'thinking', 'war_room'].includes(a.status)) workingCount++;
+      if (['working', 'thinking', 'war_room', 'handoff'].includes(a.status)) workingCount++;
       if (a.targetZone === 'lounge' || a.status === 'waiting') loungeCount++;
     }
     for (const ar of state.archivedUsage || []) {
       totalTokens += ar.totalTokens || 0;
       estimatedCostUsd += ar.estimatedCostUsd || 0;
     }
-    return { totalTokens, estimatedCostUsd: Number(estimatedCostUsd.toFixed(4)), workingCount, loungeCount, totalCompanies: Object.keys(state.companies).length };
+    return { totalAgents: list.length, totalTokens, estimatedCostUsd: Number(estimatedCostUsd.toFixed(4)), workingCount, loungeCount, totalCompanies: Object.keys(state.companies).length };
   }
 
   function emit(type, payload) {
@@ -304,29 +348,42 @@ export function createStaticCampusSim(onEvent) {
     if (!plot) return;
     const tpl = COMPANY_TEMPLATES[payload.template] || COMPANY_TEMPLATES.custom;
     const name = String(payload.name || tpl.label).trim().slice(0, 48);
-    let id = slugify(name);
+    let id = payload.forcedId ? slugify(payload.forcedId) : slugify(name);
     while (state.companies[id]) id = `${id}-${Math.floor(Math.random() * 90 + 10)}`;
     const palette = { ...tpl.palette, accent: payload.accentColor || tpl.palette.accent };
     const co = { id, name, purpose: String(payload.purpose || tpl.defaultPurpose).slice(0, 140), template: tpl.id, archStyle: tpl.archStyle, plotIndex: plot.index, isDefault: false, palette, createdAt: nowIso() };
     state.companies[id] = co;
     emit('company:created', { company: co });
     if (payload.spawnStarterTeam !== false) {
-      tpl.starterTeam.forEach((m) => hireAgent({ name: m.name, companyId: id, rolePreset: m.rolePreset, title: m.title, llmModel: m.llmModel, brief: m.activity }));
+      tpl.starterTeam.forEach((m) => hireAgent({ forcedId: m.id, name: m.name, companyId: id, rolePreset: m.rolePreset, title: m.title, llmModel: m.llmModel, brief: m.activity }));
     }
     const msg = { id: uid(), from: 'pm', text: `New building opened on Plot #${plot.index + 1}: **${name}** — ${co.purpose}`, ts: nowIso() };
     state.boardMessages.unshift(msg);
     emit('board:post', { message: msg });
   }
 
+  function deleteCompany(companyId) {
+    const co = state.companies[companyId];
+    if (!co || co.isDefault) return;
+    for (const m of Object.values(state.agents).filter((a) => a.companyId === companyId)) {
+      fireAgent(m.id, `Department ${co.name} closed`);
+    }
+    delete state.companies[companyId];
+    emit('company:removed', { companyId });
+  }
+
   function hireAgent(payload = {}) {
+    if (Object.keys(state.agents).length >= (state.maxWorkers || 20)) return;
     const co = state.companies[payload.companyId] || state.companies['main-hq'];
     const plot = BUILDING_SLOTS[co.plotIndex % BUILDING_SLOTS.length];
     const presetKey = HIRE_ROLE_PRESETS[payload.rolePreset] ? payload.rolePreset : 'specialist';
     const preset = HIRE_ROLE_PRESETS[presetKey];
-    const existing = Object.values(state.agents).filter((a) => a.companyId === co.id).length;
-    const coords = allocateDesk(plot, existing);
+    const usedSlots = new Set(Object.values(state.agents).filter((a) => a.companyId === co.id).map((a) => a.deskSlot));
+    let freeSlot = 0;
+    while (usedSlots.has(freeSlot) && freeSlot < BUILDING_LOCAL_DESKS.length) freeSlot++;
+    const coords = allocateDesk(plot, freeSlot);
     const name = String(payload.name || 'Agent').trim().slice(0, 28);
-    let id = slugify(name);
+    let id = payload.forcedId ? slugify(payload.forcedId) : slugify(name);
     while (state.agents[id]) id = `${id}-${Math.floor(Math.random() * 90 + 10)}`;
     const title = String(payload.title || preset.label).slice(0, 44);
     const brief = String(payload.brief || `Active ${preset.label.toLowerCase()} inside ${co.name}`).slice(0, 180);
@@ -335,7 +392,7 @@ export function createStaticCampusSim(onEvent) {
     const agent = {
       id, name, title, department: preset.department, rolePreset: presetKey, companyId: co.id,
       accent: preset.accent, model: preset.model, portrait: preset.portrait, ...coords,
-      status: 'working', targetZone: 'desk', zoneSlot: existing % 6,
+      status: 'working', targetZone: 'desk', zoneSlot: freeSlot % 6,
       currentActivity: brief, spokenStatus: `Hi! I just deployed to ${co.name} as ${title}. Focus: ${brief}.`,
       activeFile: scr.screenTitle, screenType: scr.screenType, screenTitle: scr.screenTitle, screenLines: scr.screenLines,
       llmModel, brief, usage: makeUsage(120, 45, 0, 1, 5, 0, llmModel),
@@ -346,15 +403,74 @@ export function createStaticCampusSim(onEvent) {
     emit('agent:spawn', { agent });
   }
 
+  function moveAgent(agentId, targetCompanyId) {
+    const a = state.agents[agentId];
+    const co = state.companies[targetCompanyId];
+    if (!a || !co || a.companyId === co.id) return;
+    const plot = BUILDING_SLOTS[co.plotIndex % BUILDING_SLOTS.length];
+    const usedSlots = new Set(Object.values(state.agents).filter((x) => x.companyId === co.id && x.id !== agentId).map((x) => x.deskSlot));
+    let freeSlot = 0;
+    while (usedSlots.has(freeSlot) && freeSlot < BUILDING_LOCAL_DESKS.length) freeSlot++;
+    Object.assign(a, allocateDesk(plot, freeSlot), { companyId: co.id, targetZone: 'desk', zoneSlot: freeSlot % 6 });
+    a.recentEvents.unshift({ ts: nowIso(), kind: 'move', text: `Transferred to ${co.name}` });
+    emit('agent:update', { agent: a });
+  }
+
   function fireAgent(agentId, reason = 'Dismissed') {
     const a = state.agents[agentId];
     if (!a) return;
-    state.archivedUsage.push({ agentId: a.id, name: a.name, companyName: state.companies[a.companyId]?.name || a.companyId, llmModel: a.llmModel, ...(a.usage || {}), reason, firedAt: nowIso() });
+    state.archivedUsage.unshift({ agentId: a.id, id: a.id, name: a.name, companyName: state.companies[a.companyId]?.name || a.companyId, llmModel: a.llmModel, ...(a.usage || {}), reason, firedAt: nowIso() });
     delete state.agents[agentId];
     emit('agent:remove', { agentId });
-    const msg = { id: uid(), from: 'pm', text: `Dismissed ${a.name} (${a.title}) — final usage archived (${a.usage?.totalTokens || 0} tok, $${Number(a.usage?.estimatedCostUsd || 0).toFixed(4)}).`, ts: nowIso() };
+    const msg = { id: uid(), from: state.agents.pm ? 'pm' : 'system', text: `🔥 Dismissed ${a.name} (${a.title}) — final usage archived (${a.usage?.totalTokens || 0} tok, $${Number(a.usage?.estimatedCostUsd || 0).toFixed(4)}).`, ts: nowIso() };
     state.boardMessages.unshift(msg);
     emit('board:post', { message: msg });
+  }
+
+  function bulkFireAgents(agentIds = [], reason = 'Bulk dismissed from Team Manager') {
+    for (const id of agentIds) fireAgent(id, reason);
+  }
+
+  function applyStaffingPlan(plan = {}) {
+    const depts = Array.isArray(plan.departments) ? plan.departments : [];
+    const targetAgents = Array.isArray(plan.agents) ? plan.agents : [];
+    const enabledDeptIds = new Set(['main-hq']);
+    for (const d of depts) {
+      const deptId = d.id || slugify(d.name || d.template || 'dept');
+      if (d.enabled === false) {
+        if (plan.closeDisabledDepartments !== false && deptId !== 'main-hq' && state.companies[deptId] && !state.companies[deptId].isDefault) {
+          deleteCompany(deptId);
+        }
+        continue;
+      }
+      enabledDeptIds.add(deptId);
+      if (!state.companies[deptId] && Object.keys(state.companies).length < BUILDING_SLOTS.length) {
+        createCompany({ forcedId: deptId, name: d.name, purpose: d.purpose, template: d.template || 'custom', spawnStarterTeam: false });
+      }
+    }
+    const enabledRoster = targetAgents.filter((a) => a.enabled !== false && enabledDeptIds.has(a.companyId || 'main-hq')).slice(0, state.maxWorkers || 20);
+    const keepIds = new Set(enabledRoster.map((a) => slugify(a.id || a.name)));
+    for (const existingId of Object.keys(state.agents)) {
+      if (!keepIds.has(existingId)) fireAgent(existingId, 'Trimmed by Smart Staffing Plan');
+    }
+    for (const spec of enabledRoster) {
+      const id = slugify(spec.id || spec.name);
+      const targetCoId = state.companies[spec.companyId] ? spec.companyId : 'main-hq';
+      if (state.agents[id]) {
+        const ag = state.agents[id];
+        if (ag.companyId !== targetCoId) moveAgent(id, targetCoId);
+        if (spec.llmModel) ag.llmModel = spec.llmModel;
+        if (spec.brief) { ag.brief = spec.brief; ag.currentActivity = spec.brief; }
+        if (ag.usage) ag.usage.estimatedCostUsd = estimateCostUsd(ag.llmModel, ag.usage);
+      } else {
+        hireAgent({ forcedId: id, name: spec.name, title: spec.title, rolePreset: spec.rolePreset || 'specialist', companyId: targetCoId, llmModel: spec.llmModel, brief: spec.brief });
+      }
+    }
+    if (plan.projectName) state.project.name = plan.projectName;
+    if (plan.mission) state.project.mission = plan.mission;
+    state.project.phase = `Smart Plan Applied — ${Object.keys(state.agents).length} Agents`;
+    if (Array.isArray(plan.stories) && plan.stories.length) state.plan.stories = plan.stories;
+    emit('state:reset', { snapshot: getSnapshot() });
   }
 
   function handleChat(agentId, message, forceDirective) {
@@ -364,18 +480,17 @@ export function createStaticCampusSim(onEvent) {
     const userMsg = { id: uid(), sender: 'user', text: message, deliveryStatus: forceDirective ? 'queued' : 'instant', ts: nowIso() };
     state.directChats[agentId].push(userMsg);
     emit('chat:message', { agentId, message: userMsg });
-
     const q = String(message || '').toLowerCase();
-    let reply;
     const u = a.usage || {};
+    let reply;
     if (/usage|token|cost|spend|price|bill/.test(q)) {
-      reply = `Here's my live usage ledger on **${a.llmModel}**: **${u.totalTokens || 0} total tokens** (${u.inputTokens || 0} in / ${u.outputTokens || 0} out / ${u.cacheReadTokens || 0} cached), **${u.toolCalls || 0} tool calls**, **$${Number(u.estimatedCostUsd || 0).toFixed(4)}** estimated cost, and **${u.idleZeroTokenSeconds || 0}s** idling at zero tokens!`;
+      reply = `Live usage on **${a.llmModel}**: **${u.totalTokens || 0} tokens**, **${u.toolCalls || 0} tool calls**, **$${Number(u.estimatedCostUsd || 0).toFixed(4)}** est. cost, **${u.idleZeroTokenSeconds || 0}s** zero-token idle.`;
     } else if (/block|stuck|error|issue/.test(q)) {
-      reply = `No blockers right now! Everything inside **${state.companies[a.companyId]?.name || a.companyId}** is green and running smoothly.`;
+      reply = `No blockers! Everything inside **${state.companies[a.companyId]?.name || a.companyId}** is green.`;
     } else if (/diff|screen|code|file/.test(q)) {
-      reply = `I'm currently inspecting \`${a.screenTitle}\` — top line: \`${a.screenLines?.[0] || a.currentActivity}\`.`;
+      reply = `Viewing \`${a.screenTitle}\`: \`${a.screenLines?.[0] || a.currentActivity}\`.`;
     } else {
-      reply = `At **${state.companies[a.companyId]?.name || a.companyId}**, I'm currently **${a.status}** on: ${a.currentActivity}. ${forceDirective ? 'Queued your directive in this browser sandbox!' : ''}`;
+      reply = `At **${state.companies[a.companyId]?.name || a.companyId}**, I'm **${a.status}** on: ${a.currentActivity}.`;
     }
     addUsage(a, 180, 85, 0, 0);
     const agentMsg = { id: uid(), sender: 'agent', text: reply, deliveryStatus: 'instant', ts: nowIso() };
@@ -388,67 +503,51 @@ export function createStaticCampusSim(onEvent) {
     const ids = Object.keys(state.agents);
     if (!ids.length) return;
     const phases = [
-      { phase: 'Wave 1: War Room Kickoff & Planning', from: 'pm', to: 'kiki', text: '@kiki Sending brief across the plaza — can Atelier Sora refresh our Ghibli loft tokens?' },
-      { phase: 'Wave 2: Cross-Building Collaboration', from: 'kiki', to: 'designer', text: '@designer Swatches & typography ready from Atelier Sora!' },
-      { phase: 'Wave 3: Implementation & Live QA', from: 'frontend-dev', to: 'qa-verifier', text: '@qa-verifier New 16-bit cutaway props deployed — ready for checks!' },
-      { phase: 'Wave 4: Green Verification & Tea Break', from: 'qa-verifier', to: 'pm', text: '@pm Campus green across all buildings! All checks pass.' },
+      { phase: 'Wave 1: War Room Kickoff', from: 'pm', to: 'designer', text: '@designer Sharing launch brief with UI/UX Design Studio!' },
+      { phase: 'Wave 2: Game & Code Build', from: 'game-designer', to: 'gameplay-dev', text: '@gameplay-dev Core loop tuned — ready for playtest!' },
+      { phase: 'Wave 3: Trailer & QA Cut', from: 'video-director', to: 'vfx-editor', text: '@vfx-editor Picture lock ready for final polish!' },
+      { phase: 'Wave 4: All 4 Studios Green', from: 'qa-verifier', to: 'pm', text: '@pm All 4 departments passed verification!' },
     ];
     const p = phases[sprintStep++ % phases.length];
     state.project.phase = p.phase;
     const actorId = state.agents[p.from] ? p.from : ids[sprintStep % ids.length];
     const targetId = state.agents[p.to] ? p.to : ids[(sprintStep + 1) % ids.length];
-    const a = state.agents[actorId];
-    addUsage(a, 650, 220, 400, 1);
+    addUsage(state.agents[actorId], 650, 220, 400, 1);
     const bmsg = { id: uid(), from: actorId, text: p.text, ts: nowIso() };
     state.boardMessages.unshift(bmsg);
     emit('agent:handoff', { from: actorId, to: targetId, text: p.text });
-    emit('usage:update', { agentId: actorId, usage: a.usage, totals: computeStats() });
+    emit('usage:update', { agentId: actorId, usage: state.agents[actorId].usage, totals: computeStats() });
     emit('board:post', { message: bmsg });
   }
 
   function handleRpc(rpc, msg = {}) {
     switch (rpc) {
-      case 'lighting':
-        state.lighting = msg.lighting || 'day';
-        emit('lighting:change', { lighting: state.lighting });
-        break;
-      case 'clear_unread':
-        if (state.agents[msg.agentId]) { state.agents[msg.agentId].unreadCount = 0; persist(); }
-        break;
-      case 'create_company':
-        createCompany(msg.payload || {});
-        break;
-      case 'hire_agent':
-        hireAgent(msg.payload || {});
-        break;
-      case 'fire_agent':
-        fireAgent(msg.agentId, msg.reason);
-        break;
-      case 'chat':
-        handleChat(msg.agentId, msg.message, msg.forceDirective);
-        break;
+      case 'lighting': state.lighting = msg.lighting || 'day'; emit('lighting:change', { lighting: state.lighting }); break;
+      case 'clear_unread': if (state.agents[msg.agentId]) { state.agents[msg.agentId].unreadCount = 0; persist(); } break;
+      case 'create_company': createCompany(msg.payload || {}); break;
+      case 'delete_company': deleteCompany(msg.companyId); break;
+      case 'hire_agent': hireAgent(msg.payload || {}); break;
+      case 'move_agent': moveAgent(msg.agentId, msg.companyId); break;
+      case 'fire_agent': fireAgent(msg.agentId, msg.reason); break;
+      case 'bulk_fire_agents': bulkFireAgents(msg.agentIds, msg.reason); break;
+      case 'recommend_staffing': return recommendStaffing(msg.payload || msg.answers || {});
+      case 'apply_staffing': applyStaffingPlan(msg.payload || msg.plan || {}); break;
+      case 'chat': handleChat(msg.agentId, msg.message, msg.forceDirective); break;
       case 'agent_action': {
         const a = state.agents[msg.agentId];
         if (!a) break;
-        if (msg.action === 'handoff') {
-          emit('agent:handoff', { from: a.id, to: msg.to || 'architect', text: `Walking over to sync with @${msg.to || 'architect'}!` });
-        } else {
-          a.targetZone = msg.action || 'desk';
-          a.status = msg.action === 'war_room' ? 'war_room' : msg.action === 'lounge' ? 'waiting' : 'working';
-          emit('agent:update', { agent: a });
-        }
+        if (msg.action === 'handoff') emit('agent:handoff', { from: a.id, to: msg.to || 'architect', text: `Walking over to sync with @${msg.to || 'architect'}!` });
+        else { a.targetZone = msg.action || 'desk'; a.status = msg.action === 'war_room' ? 'war_room' : msg.action === 'lounge' ? 'waiting' : 'working'; emit('agent:update', { agent: a }); }
         break;
       }
       case 'demo':
-        if (msg.action === 'start') {
-          if (!sprintTimer) { stepSprint(); sprintTimer = setInterval(stepSprint, msg.intervalMs || 6500); }
-        } else {
-          if (sprintTimer) { clearInterval(sprintTimer); sprintTimer = null; }
-        }
+        if (msg.action === 'start') { if (!sprintTimer) { stepSprint(); sprintTimer = setInterval(stepSprint, msg.intervalMs || 6500); } }
+        else if (msg.action === 'reset') { if (sprintTimer) { clearInterval(sprintTimer); sprintTimer = null; } state = buildDefaultState(); emit('state:reset', { snapshot: getSnapshot() }); }
+        else { if (sprintTimer) { clearInterval(sprintTimer); sprintTimer = null; } }
         break;
-      default:
-        break;
+      default: break;
     }
+    return undefined;
   }
 
   return { getSnapshot, getUsageReport, handleRpc };

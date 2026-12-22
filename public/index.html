@@ -53,8 +53,11 @@
       <button id="btn-audio" class="icon-btn" title="Toggle office audio FX" aria-pressed="false">🔇</button>
       <button id="btn-pixel" class="hud-btn secondary" title="Toggle crisp 16-Bit Pixel-Art viewport">🕹 16-Bit</button>
       <button id="btn-plan" class="hud-btn secondary" title="War Room Kanban Whiteboard">📋 Plan</button>
+      <button id="btn-staffer" class="hud-btn primary" title="Smart Grill-Me Staffing Advisor">🧠 Staff</button>
+      <button id="btn-team" class="hud-btn secondary" title="Manage Team, Bulk Fire & Departments">👥 Team</button>
       <button id="btn-hire" class="hud-btn sage" title="Deploy / Hire a new agent">+ Hire</button>
       <button id="btn-building" class="hud-btn secondary" title="Add a new company building">+ Bldg</button>
+      <button id="btn-download" class="hud-btn secondary" title="Download Plugin & Connect AI Platforms">⬇ Plugin</button>
       <button id="btn-sprint" class="hud-btn primary" title="Run animated campus sprint">▶ Sprint</button>
     </div>
   </header>
@@ -288,6 +291,139 @@
           </thead>
           <tbody id="usage-tbody"></tbody>
         </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 5: Manage Team & Departments (Bulk Fire, Move, Close Dept) -->
+  <div id="team-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card hud-surface">
+      <div class="modal-head">
+        <div>
+          <h2>Manage Team &amp; Departments</h2>
+          <p class="muted">Fire agents individually or in bulk, move specialists between buildings, or close extra departments.</p>
+        </div>
+        <button class="icon-btn" data-close-modal="team-modal">✕</button>
+      </div>
+      <div id="team-dept-list" class="team-dept-list"></div>
+      <div class="team-footer-bar">
+        <span id="team-selected-count" class="muted">0 agent(s) selected</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" id="btn-bulk-fire" class="fire-btn danger" disabled>🔥 Fire Selected (0)</button>
+          <button type="button" class="hud-btn secondary" data-close-modal="team-modal">Done</button>
+        </div>
+      </div>
+      <details class="archived-details">
+        <summary>Archived / Fired Agents Usage (<span id="archived-count">0</span>)</summary>
+        <div id="team-archived-list" class="archived-list"></div>
+      </details>
+    </div>
+  </div>
+
+  <!-- Modal 6: Smart Staffer Grill-Me Wizard -->
+  <div id="staffer-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card hud-surface">
+      <div class="modal-head">
+        <div>
+          <h2>Smart Staffer — Project Grill-Me Wizard</h2>
+          <p class="muted">Answer a few quick questions to pick the right departments, shared PM/PO coverage &amp; specialists.</p>
+        </div>
+        <button class="icon-btn" data-close-modal="staffer-modal">✕</button>
+      </div>
+
+      <!-- Step 1: Interview -->
+      <form id="staffer-form" class="modal-form">
+        <label>What are we building?
+          <input id="stf-goal" type="text" placeholder="e.g. Cozy 3D indie game with launch trailer and web storefront" maxlength="200" />
+        </label>
+        <div>
+          <div class="section-label">PRIMARY PROJECT TYPE</div>
+          <div id="stf-types" class="staffer-pill-grid"></div>
+        </div>
+        <div>
+          <div class="section-label">DELIVERABLES NEEDED</div>
+          <div id="stf-delivs" class="staffer-check-grid"></div>
+        </div>
+        <div class="form-row">
+          <label>Scope &amp; Polish Tier
+            <select id="stf-scope">
+              <option value="mvp">Fast MVP</option>
+              <option value="production" selected>Production Release</option>
+              <option value="flagship">Full Studio Flagship</option>
+            </select>
+          </label>
+          <label>Token &amp; Model Budget
+            <select id="stf-budget">
+              <option value="lean">Lean Spend (Hydrogen / Helium)</option>
+              <option value="balanced" selected>Balanced Studio (Neon Leads)</option>
+              <option value="full">Full Powerhouse (Neon / Carbon)</option>
+            </select>
+          </label>
+        </div>
+        <label>Leadership Coverage
+          <select id="stf-leadership">
+            <option value="shared_hq" selected>Shared PM &amp; PO in Software HQ (Recommended)</option>
+            <option value="dept_leads">Extra Department Producers (Game &amp; Video)</option>
+            <option value="minimal">Minimal Leadership (Builders-First)</option>
+          </select>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="hud-btn secondary" data-close-modal="staffer-modal">Cancel</button>
+          <button type="submit" class="hud-btn primary">Generate Smart Staffing Plan →</button>
+        </div>
+      </form>
+
+      <!-- Step 2: Interactive Plan Review -->
+      <div id="staffer-review" class="modal-form hidden">
+        <div id="staffer-summary" class="staffer-summary-box"></div>
+        <div class="section-label">DEPARTMENTS (TOGGLE ON/OFF)</div>
+        <div id="staffer-depts" class="staffer-check-grid"></div>
+        <div class="section-label">AGENTS &amp; MODEL TIERS (CHECKBOX TO KEEP/DEPLOY)</div>
+        <div id="staffer-agents" class="staffer-review-list"></div>
+        <div class="section-label">TAILORED KANBAN STORIES PREVIEW</div>
+        <div id="staffer-stories" class="story-list"></div>
+        <div class="modal-actions">
+          <button type="button" id="btn-staffer-back" class="hud-btn secondary">← Back</button>
+          <button type="button" id="btn-staffer-apply" class="hud-btn sage">✨ Apply Staffing Plan to Campus</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 7: Download Plugin & Connect AI Platforms -->
+  <div id="download-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card hud-surface">
+      <div class="modal-head">
+        <div>
+          <h2>Download Plugin &amp; Connect AI Platforms</h2>
+          <p class="muted">Use this skill &amp; 3D company campus in Antigravity, Claude, Cursor, Windsurf, Codex/ChatGPT, or via Remote Cloud MCP.</p>
+        </div>
+        <button class="icon-btn" data-close-modal="download-modal">✕</button>
+      </div>
+      <div class="dl-card-grid">
+        <div class="dl-card">
+          <h3>📦 Full Plugin + 3D Campus (v2.0.0)</h3>
+          <p>Complete runnable Node/WebGL campus, 11 Ghibli chibi GLBs, companions, 12-tool stdio &amp; HTTP/SSE MCP server, and multi-platform installers.</p>
+          <a id="dl-full-link" class="hud-btn sage dl-btn-link" href="https://github.com/mhamadalshame21334-oss/company-swarm-plugin/releases/download/v2.0.0/company-swarm-plugin-v2.0.0.zip" target="_blank" rel="noopener">⬇ Download Full Plugin (.zip)</a>
+        </div>
+        <div class="dl-card">
+          <h3>🧠 Universal Skill Pack Only (v2.0.0)</h3>
+          <p>Lightweight drop-in <code>SKILL.md</code>, <code>AGENTS.md</code>, <code>CLAUDE.md</code>, Cursor/Windsurf rules, and MCP setup guides for any AI platform.</p>
+          <a id="dl-skill-link" class="hud-btn primary dl-btn-link" href="./downloads/company-skill-pack-v2.0.0.zip" download>⬇ Download Skill Pack (.zip)</a>
+        </div>
+      </div>
+      <div class="section-label">PLATFORM SETUP SNIPPETS</div>
+      <div id="platform-tabs" class="plat-tabs">
+        <button type="button" class="plat-tab active" data-plat="antigravity">Antigravity</button>
+        <button type="button" class="plat-tab" data-plat="claude-code">Claude Code</button>
+        <button type="button" class="plat-tab" data-plat="claude-desktop">Claude Desktop</button>
+        <button type="button" class="plat-tab" data-plat="cursor">Cursor / Windsurf</button>
+        <button type="button" class="plat-tab" data-plat="codex">ChatGPT / Codex</button>
+        <button type="button" class="plat-tab" data-plat="remote-mcp">Remote Cloud MCP</button>
+      </div>
+      <div class="snippet-box">
+        <button type="button" id="btn-copy-snippet" class="tiny-btn copy-snippet-btn">Copy</button>
+        <code id="platform-snippet"></code>
       </div>
     </div>
   </div>

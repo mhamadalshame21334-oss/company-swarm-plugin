@@ -4,6 +4,7 @@ import { OfficeAudioEngine } from './audio-engine.js';
 import { CharacterManager } from './character-manager.js';
 import { CAMERA_PRESETS, buildOfficeScene } from './scene-builder.js';
 import { createStaticCampusSim } from './static-campus-sim.js';
+import { GRILL_QUESTIONS, recommendStaffing } from './staffing-advisor.js';
 
 const relUrl = (u) => String(u || '').replace(/^\//, './');
 let staticSim = null;
@@ -71,6 +72,30 @@ const els = {
   usageKpis: document.getElementById('usage-kpis'),
   usageCompanies: document.getElementById('usage-companies'),
   usageTbody: document.getElementById('usage-tbody'),
+  teamModal: document.getElementById('team-modal'),
+  teamDeptList: document.getElementById('team-dept-list'),
+  teamSelectedCount: document.getElementById('team-selected-count'),
+  btnBulkFire: document.getElementById('btn-bulk-fire'),
+  archivedCount: document.getElementById('archived-count'),
+  teamArchivedList: document.getElementById('team-archived-list'),
+  stafferModal: document.getElementById('staffer-modal'),
+  stafferForm: document.getElementById('staffer-form'),
+  stafferReview: document.getElementById('staffer-review'),
+  stfGoal: document.getElementById('stf-goal'),
+  stfTypes: document.getElementById('stf-types'),
+  stfDelivs: document.getElementById('stf-delivs'),
+  stfScope: document.getElementById('stf-scope'),
+  stfBudget: document.getElementById('stf-budget'),
+  stfLeadership: document.getElementById('stf-leadership'),
+  stafferSummary: document.getElementById('staffer-summary'),
+  stafferDepts: document.getElementById('staffer-depts'),
+  stafferAgents: document.getElementById('staffer-agents'),
+  stafferStories: document.getElementById('staffer-stories'),
+  downloadModal: document.getElementById('download-modal'),
+  dlFullLink: document.getElementById('dl-full-link'),
+  dlSkillLink: document.getElementById('dl-skill-link'),
+  platformTabs: document.getElementById('platform-tabs'),
+  platformSnippet: document.getElementById('platform-snippet'),
 };
 
 let snapshot = null;
@@ -78,6 +103,11 @@ let selectedAgentId = null;
 let activeCompanyFilter = 'all';
 let sprintRunning = false;
 let fireConfirmId = null;
+let rosterFireConfirmId = null;
+let teamCloseDeptConfirmId = null;
+let teamSelectedIds = new Set();
+let stafferPlan = null;
+let selectedProjectType = 'full_launch';
 let cameraAnim = null;
 let wsSocket = null;
 let rpcSeq = 0;
@@ -87,7 +117,7 @@ function fmtUsd(n = 0) { return `$${Number(n || 0).toFixed(n > 0 && n < 0.01 ? 4
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 180);
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 210);
 camera.position.set(...CAMERA_PRESETS.campus.pos);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -104,7 +134,7 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.46;
 controls.minDistance = 5;
-controls.maxDistance = 68;
+controls.maxDistance = 92;
 controls.target.set(...CAMERA_PRESETS.campus.target);
 controls.addEventListener('start', () => { cameraAnim = null; });
 
@@ -195,16 +225,30 @@ function renderRoster() {
       card.className = `roster-card${ag.id === selectedAgentId ? ' selected' : ''}`;
       const u = ag.usage || {};
       const unread = ag.unreadCount > 0 && ag.id !== selectedAgentId ? `<span class="unread-badge">${ag.unreadCount}</span>` : '';
+      const isConfirm = rosterFireConfirmId === ag.id;
       card.innerHTML = `
         <img class="roster-avatar" src="${relUrl(ag.portrait)}" alt="${esc(ag.name)}" />
         <div class="roster-info">
           <div class="roster-top">
             <span class="roster-name">${esc(ag.name)}</span>
-            <span style="display:flex;align-items:center;gap:4px">${unread}<span class="dot ${ag.status}"></span></span>
+            <span style="display:flex;align-items:center;gap:4px">${unread}<span class="dot ${ag.status}"></span><button type="button" class="roster-fire-btn${isConfirm ? ' confirm' : ''}" data-fire-id="${esc(ag.id)}" title="Quick-fire ${esc(ag.name)}">${isConfirm ? '✓?' : '🔥'}</button></span>
           </div>
           <div class="roster-title">${esc(ag.title)}</div>
           <div class="roster-usage">⚡ ${fmtTok(u.totalTokens || 0)} · ${fmtUsd(u.estimatedCostUsd || 0)}</div>
         </div>`;
+      const fireBtn = card.querySelector('.roster-fire-btn');
+      fireBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (rosterFireConfirmId !== ag.id) {
+          rosterFireConfirmId = ag.id;
+          renderRoster();
+          return;
+        }
+        rosterFireConfirmId = null;
+        sendRpc('fire_agent', { agentId: ag.id, reason: 'Quick-fired from Campus Roster' });
+        if (selectedAgentId === ag.id) { selectedAgentId = null; els.drawer.classList.add('closed'); }
+        audio.playChime(392, 0.03);
+      });
       card.addEventListener('click', () => selectAgent(ag.id));
       els.rosterList.appendChild(card);
     }
@@ -376,6 +420,11 @@ function handleEvent(env) {
     chars.syncAgents(snapshot);
   } else if (type === 'agent:remove') {
     delete snapshot.agents[payload.agentId];
+    teamSelectedIds.delete(payload.agentId);
+    if (payload.archivedRecord) {
+      if (!Array.isArray(snapshot.archivedUsage)) snapshot.archivedUsage = [];
+      snapshot.archivedUsage.unshift(payload.archivedRecord);
+    }
     if (selectedAgentId === payload.agentId) selectedAgentId = null;
     office.syncCompanies(snapshot);
     chars.syncAgents(snapshot);
@@ -393,6 +442,7 @@ function handleEvent(env) {
   renderRoster();
   renderBoardTicker();
   renderSelectedDrawer();
+  if (els.teamModal && !els.teamModal.classList.contains('hidden')) renderTeamModal();
 }
 
 function connectWebSocket() {
@@ -402,6 +452,253 @@ function connectWebSocket() {
   ws.addEventListener('open', () => { els.wsIndicator.className = 'ws-dot online'; });
   ws.addEventListener('message', (ev) => { try { handleEvent(JSON.parse(ev.data)); } catch {} });
   ws.addEventListener('close', () => { if (wsSocket === ws) wsSocket = null; els.wsIndicator.className = 'ws-dot offline'; setTimeout(connectWebSocket, 1800); });
+}
+
+// --- Modal 5: Manage Team & Departments (Bulk Fire, Move, Close Dept) ---
+function updateBulkFireBtn() {
+  const n = teamSelectedIds.size;
+  els.teamSelectedCount.textContent = `${n} agent(s) selected`;
+  els.btnBulkFire.textContent = `🔥 Fire Selected (${n})`;
+  els.btnBulkFire.disabled = n === 0;
+}
+
+function renderTeamModal() {
+  if (!snapshot) return;
+  const companies = Object.values(snapshot.companies || {});
+  const allAgents = Object.values(snapshot.agents || {});
+  els.teamDeptList.innerHTML = '';
+
+  for (const co of companies) {
+    const members = allAgents.filter((a) => a.companyId === co.id);
+    const card = document.createElement('div');
+    card.className = 'team-dept-card';
+    const isCloseConfirm = teamCloseDeptConfirmId === co.id;
+    const deptAction = co.isDefault
+      ? '<span class="core-badge">Core HQ</span>'
+      : `<button type="button" class="fire-btn${isCloseConfirm ? ' confirm' : ''}" data-close-dept="${esc(co.id)}">${isCloseConfirm ? 'Confirm Close?' : '🏚 Close Dept'}</button>`;
+    card.innerHTML = `
+      <div class="team-dept-head">
+        <div>
+          <strong>${esc(co.name)}</strong> (${members.length})
+          <div class="team-dept-meta">${esc(co.purpose)}</div>
+        </div>
+        <div class="team-dept-actions">
+          <button type="button" class="tiny-btn" data-hire-in="${esc(co.id)}">+ Hire Here</button>
+          ${deptAction}
+        </div>
+      </div>
+      <div class="team-dept-body"></div>`;
+
+    card.querySelector('[data-hire-in]').addEventListener('click', () => {
+      populateModals();
+      els.hireCompany.value = co.id;
+      els.teamModal.classList.add('hidden');
+      els.hireModal.classList.remove('hidden');
+    });
+    const closeBtn = card.querySelector('[data-close-dept]');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        if (teamCloseDeptConfirmId !== co.id) {
+          teamCloseDeptConfirmId = co.id;
+          renderTeamModal();
+          return;
+        }
+        teamCloseDeptConfirmId = null;
+        sendRpc('delete_company', { companyId: co.id });
+        if (activeCompanyFilter === co.id) activeCompanyFilter = 'all';
+        audio.playChime(360, 0.04);
+      });
+    }
+
+    const body = card.querySelector('.team-dept-body');
+    if (!members.length) {
+      body.innerHTML = '<div class="muted" style="padding:8px 10px;font-size:10.5px;">No active agents in this department.</div>';
+    }
+    for (const ag of members) {
+      const row = document.createElement('div');
+      row.className = 'team-agent-row';
+      const u = ag.usage || {};
+      const moveOpts = companies.map((c) => `<option value="${esc(c.id)}"${c.id === ag.companyId ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+      const isFireConfirm = rosterFireConfirmId === ag.id;
+      row.innerHTML = `
+        <input type="checkbox" class="team-chk" data-id="${esc(ag.id)}" ${teamSelectedIds.has(ag.id) ? 'checked' : ''} />
+        <img src="${relUrl(ag.portrait)}" alt="${esc(ag.name)}" />
+        <div class="team-agent-info">
+          <strong>${esc(ag.name)}</strong> <span style="display:inline;color:var(--ink-muted);font-size:10px;">· ${esc(ag.title)}</span>
+          <span>${esc(ag.llmModel)} · ⚡ ${fmtTok(u.totalTokens || 0)} · ${fmtUsd(u.estimatedCostUsd || 0)}</span>
+        </div>
+        <select class="team-move-select" title="Move to another building">${moveOpts}</select>
+        <button type="button" class="roster-fire-btn${isFireConfirm ? ' confirm' : ''}">${isFireConfirm ? 'Confirm?' : '🔥 Fire'}</button>`;
+      row.querySelector('.team-chk').addEventListener('change', (e) => {
+        if (e.target.checked) teamSelectedIds.add(ag.id);
+        else teamSelectedIds.delete(ag.id);
+        updateBulkFireBtn();
+      });
+      row.querySelector('.team-move-select').addEventListener('change', (e) => {
+        sendRpc('move_agent', { agentId: ag.id, companyId: e.target.value });
+        audio.playChime(659, 0.03);
+      });
+      row.querySelector('.roster-fire-btn').addEventListener('click', () => {
+        if (rosterFireConfirmId !== ag.id) {
+          rosterFireConfirmId = ag.id;
+          renderTeamModal();
+          return;
+        }
+        rosterFireConfirmId = null;
+        sendRpc('fire_agent', { agentId: ag.id, reason: 'Dismissed from Team Manager' });
+        audio.playChime(392, 0.03);
+      });
+      body.appendChild(row);
+    }
+    els.teamDeptList.appendChild(card);
+  }
+
+  updateBulkFireBtn();
+  const archived = snapshot.archivedUsage || [];
+  els.archivedCount.textContent = String(archived.length);
+  els.teamArchivedList.innerHTML = archived.length
+    ? archived.slice(0, 20).map((a) => `<div>• <strong>${esc(a.name)}</strong> (${esc(a.companyName || '')}) — ${fmtTok(a.totalTokens || 0)} · ${fmtUsd(a.estimatedCostUsd || 0)} <em>${esc(a.reason || '')}</em></div>`).join('')
+    : '<div class="muted">No dismissed agents yet.</div>';
+}
+
+// --- Modal 6: Smart Staffer Grill-Me Wizard ---
+function initStafferWizard() {
+  const typeQ = GRILL_QUESTIONS.find((q) => q.id === 'projectType');
+  const delivQ = GRILL_QUESTIONS.find((q) => q.id === 'deliverables');
+  if (typeQ) {
+    els.stfTypes.innerHTML = typeQ.options.map((o) => `<button type="button" class="staffer-pill${o.id === selectedProjectType ? ' active' : ''}" data-type="${esc(o.id)}">${esc(o.label)}<small>${esc(o.hint)}</small></button>`).join('');
+    els.stfTypes.querySelectorAll('.staffer-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedProjectType = btn.dataset.type;
+        els.stfTypes.querySelectorAll('.staffer-pill').forEach((b) => b.classList.toggle('active', b.dataset.type === selectedProjectType));
+      });
+    });
+  }
+  if (delivQ) {
+    els.stfDelivs.innerHTML = delivQ.options.map((o) => `<label class="staffer-check"><input type="checkbox" name="stf-deliv" value="${esc(o.id)}" /><span>${esc(o.label)}</span></label>`).join('');
+  }
+}
+
+function renderStafferReview() {
+  if (!stafferPlan) return;
+  const activeDepts = stafferPlan.departments.filter((d) => d.enabled).length;
+  const activeAgents = stafferPlan.agents.filter((a) => a.enabled).length;
+  els.stafferSummary.innerHTML = `
+    <strong>${esc(stafferPlan.projectName)}</strong> — ${activeAgents} active agent(s) across ${activeDepts} department(s) · <strong>${esc(stafferPlan.estimatedCostTier)}</strong>
+    <ul>${(stafferPlan.rationale || []).map((r) => `<li>${esc(r)}</li>`).join('')}</ul>`;
+
+  els.stafferDepts.innerHTML = stafferPlan.departments.map((d, idx) => `
+    <label class="staffer-check">
+      <input type="checkbox" data-dept-idx="${idx}" ${d.enabled ? 'checked' : ''} ${d.id === 'main-hq' ? 'disabled' : ''} />
+      <span><strong>${esc(d.name)}</strong><br/><small class="muted">${esc(d.reason)}</small></span>
+    </label>`).join('');
+  els.stafferDepts.querySelectorAll('[data-dept-idx]').forEach((chk) => {
+    chk.addEventListener('change', (e) => {
+      const d = stafferPlan.departments[Number(e.target.dataset.deptIdx)];
+      d.enabled = e.target.checked;
+      stafferPlan.agents.forEach((a) => { if (a.companyId === d.id) a.enabled = d.enabled; });
+      renderStafferReview();
+    });
+  });
+
+  const modelChoices = ['Gemini 4 Neon', 'Gemini 4 Carbon', 'Gemini 4 Hydrogen', 'Gemini 4 Helium'];
+  els.stafferAgents.innerHTML = stafferPlan.agents.map((a, idx) => {
+    const deptName = stafferPlan.departments.find((d) => d.id === a.companyId)?.name || a.companyId;
+    const opts = modelChoices.map((m) => `<option value="${m}"${m === a.llmModel ? ' selected' : ''}>${m.replace('Gemini 4 ', '')}</option>`).join('');
+    return `
+      <div class="staffer-agent-row">
+        <input type="checkbox" data-ag-idx="${idx}" ${a.enabled ? 'checked' : ''} />
+        <div class="sa-meta">
+          <strong>${esc(a.name)}</strong> — ${esc(a.title)} ${a.isLeadership ? '<span class="lead-badge">LEAD</span>' : ''}
+          <small>${esc(deptName)} · ${esc(a.reason)}</small>
+        </div>
+        <select class="team-move-select" data-ag-model="${idx}">${opts}</select>
+      </div>`;
+  }).join('');
+  els.stafferAgents.querySelectorAll('[data-ag-idx]').forEach((chk) => {
+    chk.addEventListener('change', (e) => {
+      stafferPlan.agents[Number(e.target.dataset.agIdx)].enabled = e.target.checked;
+      renderStafferReview();
+    });
+  });
+  els.stafferAgents.querySelectorAll('[data-ag-model]').forEach((sel) => {
+    sel.addEventListener('change', (e) => {
+      stafferPlan.agents[Number(e.target.dataset.agModel)].llmModel = e.target.value;
+    });
+  });
+
+  els.stafferStories.innerHTML = (stafferPlan.stories || []).map((s) => `<div class="story-card"><strong>${esc(s.id)} — ${esc(s.title)}</strong> <span class="muted">(@${esc(s.owner)})</span></div>`).join('');
+}
+
+// --- Modal 7: Download Plugin & Connect AI Platforms ---
+const PLATFORM_SNIPPETS = {
+  antigravity: `# macOS / Linux (Node.js 20+):
+git clone https://github.com/mhamadalshame21334-oss/company-swarm-plugin.git
+cd company-swarm-plugin
+./install.sh --platform antigravity
+
+# Windows (PowerShell):
+git clone https://github.com/mhamadalshame21334-oss/company-swarm-plugin.git
+cd company-swarm-plugin
+.\\install.ps1 -Platform antigravity
+
+# Then in any Antigravity chat run:
+/company Build a cozy 3D indie game with launch trailer`,
+  'claude-code': `# Install skill, plugin & MCP into Claude Code:
+./install.sh --platform claude
+# (or Windows: .\\install.ps1 -Platform claude)
+
+# Or add the plugin repo directly inside Claude Code:
+/plugin marketplace add https://github.com/mhamadalshame21334-oss/company-swarm-plugin
+# Then invoke /company in any project!`,
+  'claude-desktop': `{
+  "mcpServers": {
+    "company-office": {
+      "command": "node",
+      "args": ["/ABS/PATH/TO/company-swarm-plugin/mcp/company-mcp.mjs"]
+    }
+  }
+}
+// macOS: ~/Library/Application Support/Claude/claude_desktop_config.json
+// Windows: %APPDATA%\\Claude\\claude_desktop_config.json
+// Linux: ~/.config/Claude/claude_desktop_config.json`,
+  cursor: `# One-line install for Cursor & Windsurf rules + MCP:
+./install.sh --platform cursor
+./install.sh --platform windsurf
+
+# Or copy into your project repo:
+.cursor/rules/company.mdc
+.windsurf/rules/company.md
+platforms/cursor-mcp.json -> ~/.cursor/mcp.json`,
+  codex: `# Install /company universal skill for OpenAI Codex:
+./install.sh --platform codex
+
+# Or drop root AGENTS.md + skills/company/SKILL.md
+# into any ChatGPT Project, Codex repo, or custom GPT!`,
+  'remote-mcp': `# Deploy server/office-server.mjs (Render, Railway, Fly, Docker):
+docker build -t company-office .
+docker run -p 8080:8080 -e COMPANY_MCP_TOKEN="YOUR_SECRET" company-office
+
+# Streamable HTTP MCP Endpoint (12 tools):
+POST https://YOUR-DOMAIN/mcp
+Authorization: Bearer YOUR_SECRET
+
+# Legacy SSE MCP Endpoint:
+GET https://YOUR-DOMAIN/sse?token=YOUR_SECRET`,
+};
+
+async function openDownloadModal() {
+  els.downloadModal.classList.remove('hidden');
+  try {
+    const res = await fetch('./downloads/company-swarm-plugin-v2.0.0.zip', { method: 'HEAD' });
+    if (res.ok && res.headers.get('content-type')?.includes('zip')) {
+      els.dlFullLink.href = './downloads/company-swarm-plugin-v2.0.0.zip';
+      els.dlFullLink.removeAttribute('target');
+      els.dlFullLink.setAttribute('download', '');
+    }
+  } catch {}
+  const activeTab = els.platformTabs.querySelector('.plat-tab.active')?.dataset.plat || 'antigravity';
+  els.platformSnippet.textContent = PLATFORM_SNIPPETS[activeTab] || PLATFORM_SNIPPETS.antigravity;
 }
 
 // 3D Raycasting for Agents, Company Signboards, War Room Whiteboard & Empty Plot Signposts
@@ -439,9 +736,68 @@ els.btnAudio.addEventListener('click', () => {
   const on = audio.toggle(); els.btnAudio.textContent = on ? '🔊' : '🔇'; els.btnAudio.setAttribute('aria-pressed', String(on));
 });
 document.getElementById('btn-plan').addEventListener('click', () => { renderKanbanModal(); els.planModal.classList.remove('hidden'); });
+document.getElementById('btn-staffer').addEventListener('click', () => {
+  initStafferWizard();
+  els.stafferForm.classList.remove('hidden');
+  els.stafferReview.classList.add('hidden');
+  els.stafferModal.classList.remove('hidden');
+});
+document.getElementById('btn-team').addEventListener('click', () => {
+  teamCloseDeptConfirmId = null;
+  renderTeamModal();
+  els.teamModal.classList.remove('hidden');
+});
+document.getElementById('btn-download').addEventListener('click', openDownloadModal);
 document.getElementById('btn-hire').addEventListener('click', () => { populateModals(); els.hireModal.classList.remove('hidden'); });
 document.getElementById('btn-building').addEventListener('click', () => { populateModals(); els.buildingModal.classList.remove('hidden'); });
 document.getElementById('btn-usage').addEventListener('click', openUsageModal);
+
+els.btnBulkFire.addEventListener('click', () => {
+  if (!teamSelectedIds.size) return;
+  const ids = [...teamSelectedIds];
+  teamSelectedIds.clear();
+  sendRpc('bulk_fire_agents', { agentIds: ids, reason: 'Bulk dismissed from Team Manager' });
+  audio.playChime(350, 0.04);
+});
+
+els.stafferForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const deliverables = [...document.querySelectorAll('input[name="stf-deliv"]:checked')].map((el) => el.value);
+  stafferPlan = recommendStaffing({
+    goal: els.stfGoal.value.trim(),
+    projectType: selectedProjectType,
+    deliverables,
+    scope: els.stfScope.value,
+    budget: els.stfBudget.value,
+    leadership: els.stfLeadership.value,
+  });
+  els.stafferForm.classList.add('hidden');
+  els.stafferReview.classList.remove('hidden');
+  renderStafferReview();
+});
+document.getElementById('btn-staffer-back').addEventListener('click', () => {
+  els.stafferReview.classList.add('hidden');
+  els.stafferForm.classList.remove('hidden');
+});
+document.getElementById('btn-staffer-apply').addEventListener('click', () => {
+  if (!stafferPlan) return;
+  sendRpc('apply_staffing', { payload: stafferPlan });
+  els.stafferModal.classList.add('hidden');
+  flyCameraTo(CAMERA_PRESETS.campus.pos, CAMERA_PRESETS.campus.target);
+  audio.playChime(784, 0.05);
+});
+
+els.platformTabs.querySelectorAll('.plat-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    els.platformTabs.querySelectorAll('.plat-tab').forEach((t) => t.classList.toggle('active', t === tab));
+    els.platformSnippet.textContent = PLATFORM_SNIPPETS[tab.dataset.plat] || '';
+  });
+});
+document.getElementById('btn-copy-snippet').addEventListener('click', (e) => {
+  navigator.clipboard?.writeText(els.platformSnippet.textContent || '').catch(() => {});
+  e.target.textContent = 'Copied!';
+  setTimeout(() => { e.target.textContent = 'Copy'; }, 1200);
+});
 
 document.querySelectorAll('[data-close-modal]').forEach((b) => {
   b.addEventListener('click', () => document.getElementById(b.dataset.closeModal).classList.add('hidden'));

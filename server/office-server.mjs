@@ -1,16 +1,19 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { recommendStaffing } from '../public/js/staffing-advisor.js';
 import { handleAgentChat } from './chat-responder.mjs';
 import { DemoChoreographer } from './demo-choreographer.mjs';
+import { MCP_TOOLS, handleMcpJsonRpc } from './mcp-tools.mjs';
 import { CompanyStateStore } from './state-store.mjs';
 import { TranscriptWatcher, inferAgentFromFile } from './transcript-watcher.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
+const DIST_DIR = path.resolve(__dirname, '..', 'dist');
 const ASSETS_LOGO = path.resolve(__dirname, '..', 'assets', 'logo.png');
 
 const MIME_TYPES = {
@@ -26,6 +29,7 @@ const MIME_TYPES = {
   '.glb': 'model/gltf-binary',
   '.gltf': 'model/gltf+json',
   '.wasm': 'application/wasm',
+  '.zip': 'application/zip',
 };
 
 function encodeWsText(str) {
@@ -71,26 +75,38 @@ function readJsonBody(req) {
   });
 }
 
-function sendJson(res, status, data) {
+function sendJson(res, status, data, extraHeaders = {}) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, Mcp-Session-Id',
+    'Access-Control-Expose-Headers': 'Mcp-Session-Id',
+    ...extraHeaders,
   });
   res.end(JSON.stringify(data));
+}
+
+function isMcpAuthorized(req, reqUrl, mcpToken) {
+  if (!mcpToken) return true;
+  const authHeader = String(req.headers.authorization || '');
+  if (authHeader.startsWith('Bearer ') && authHeader.slice(7).trim() === mcpToken) return true;
+  if (reqUrl.searchParams.get('token') === mcpToken) return true;
+  return false;
 }
 
 export async function startOfficeServer({
   port = Number(process.env.PORT || process.env.COMPANY_OFFICE_PORT) || 4747,
   host = process.env.PORT ? '0.0.0.0' : (process.env.COMPANY_OFFICE_HOST || '127.0.0.1'),
   dataDir,
+  mcpToken = process.env.COMPANY_MCP_TOKEN || '',
 } = {}) {
   const store = new CompanyStateStore(dataDir);
   const watcher = new TranscriptWatcher(store, 1000);
   const demo = new DemoChoreographer(store);
   const wsClients = new Set();
+  const sseSessions = new Map();
 
   function broadcast(obj) {
     if (!wsClients.size) return;
@@ -115,7 +131,8 @@ export async function startOfficeServer({
       res.writeHead(204, {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, Mcp-Session-Id',
+        'Access-Control-Expose-Headers': 'Mcp-Session-Id',
       });
       res.end();
       return;
@@ -123,8 +140,99 @@ export async function startOfficeServer({
 
     try {
       if (pathname === '/api/health' && req.method === 'GET') {
-        return sendJson(res, 200, { ok: true, mode: store.state.mode, clients: wsClients.size, version: '2.0.0' });
+        return sendJson(res, 200, {
+          ok: true,
+          mode: store.state.mode,
+          clients: wsClients.size,
+          version: '2.0.0',
+          mcpEndpoint: '/mcp',
+          sseEndpoint: '/sse',
+          mcpTools: MCP_TOOLS.length,
+          authRequired: Boolean(mcpToken),
+        });
       }
+
+      // Remote Cloud MCP — Streamable HTTP (/mcp)
+      if (pathname === '/mcp') {
+        if (!isMcpAuthorized(req, reqUrl, mcpToken)) {
+          return sendJson(res, 401, { ok: false, error: 'Unauthorized: Bearer token required (COMPANY_MCP_TOKEN)' });
+        }
+        const publicUrl = `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host || `localhost:${port}`}`;
+        if (req.method === 'GET') {
+          return sendJson(res, 200, {
+            ok: true,
+            name: 'company-office',
+            version: '2.0.0',
+            transport: 'streamable-http',
+            sseEndpoint: '/sse',
+            tools: MCP_TOOLS.length,
+            authRequired: Boolean(mcpToken),
+          });
+        }
+        if (req.method === 'DELETE') {
+          res.writeHead(204, { 'Access-Control-Allow-Origin': '*' });
+          res.end();
+          return;
+        }
+        if (req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const sessionId = String(req.headers['mcp-session-id'] || randomUUID());
+          const ctx = { store, demo, publicUrl };
+          if (Array.isArray(body)) {
+            const results = [];
+            for (const item of body) {
+              const out = await handleMcpJsonRpc(item, ctx);
+              if (out) results.push(out);
+            }
+            if (!results.length) { res.writeHead(202, { 'Access-Control-Allow-Origin': '*', 'Mcp-Session-Id': sessionId }); res.end(); return; }
+            return sendJson(res, 200, results, { 'Mcp-Session-Id': sessionId });
+          }
+          const out = await handleMcpJsonRpc(body, ctx);
+          if (!out) { res.writeHead(202, { 'Access-Control-Allow-Origin': '*', 'Mcp-Session-Id': sessionId }); res.end(); return; }
+          return sendJson(res, 200, out, { 'Mcp-Session-Id': sessionId });
+        }
+      }
+
+      // Remote Cloud MCP — Legacy SSE transport (/sse + /messages)
+      if (pathname === '/sse' && req.method === 'GET') {
+        if (!isMcpAuthorized(req, reqUrl, mcpToken)) {
+          return sendJson(res, 401, { ok: false, error: 'Unauthorized: Bearer token required (COMPANY_MCP_TOKEN)' });
+        }
+        const sessionId = randomUUID();
+        const tokenParam = mcpToken && reqUrl.searchParams.get('token') ? `&token=${encodeURIComponent(reqUrl.searchParams.get('token'))}` : '';
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+          'Access-Control-Allow-Origin': '*',
+        });
+        res.write(`event: endpoint\ndata: /messages?sessionId=${sessionId}${tokenParam}\n\n`);
+        const keepAlive = setInterval(() => {
+          if (!res.writableEnded) res.write(': ping\n\n');
+        }, 20000);
+        keepAlive.unref?.();
+        sseSessions.set(sessionId, { res, keepAlive });
+        req.on('close', () => {
+          clearInterval(keepAlive);
+          sseSessions.delete(sessionId);
+        });
+        return;
+      }
+      if (pathname === '/messages' && req.method === 'POST') {
+        if (!isMcpAuthorized(req, reqUrl, mcpToken)) {
+          return sendJson(res, 401, { ok: false, error: 'Unauthorized: Bearer token required' });
+        }
+        const sessionId = reqUrl.searchParams.get('sessionId') || '';
+        const session = sseSessions.get(sessionId);
+        const body = await readJsonBody(req);
+        const publicUrl = `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host || `localhost:${port}`}`;
+        const out = await handleMcpJsonRpc(body, { store, demo, publicUrl });
+        if (session && !session.res.writableEnded && out) {
+          session.res.write(`event: message\ndata: ${JSON.stringify(out)}\n\n`);
+        }
+        return sendJson(res, 202, out || { ok: true });
+      }
+
       if (pathname === '/api/state' && req.method === 'GET') {
         return sendJson(res, 200, store.getSnapshot());
       }
@@ -150,6 +258,17 @@ export async function startOfficeServer({
         return sendJson(res, 200, { ok: true });
       }
 
+      // Smart Grill-Me Staffing Advisor APIs
+      if (pathname === '/api/staffing/recommend' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, { ok: true, recommendation: recommendStaffing(body) });
+      }
+      if (pathname === '/api/staffing/apply' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        demo.stop();
+        return sendJson(res, 200, { ok: true, ...store.applyStaffingPlan(body) });
+      }
+
       // Multi-building companies API
       if (pathname === '/api/companies' && req.method === 'POST') {
         const body = await readJsonBody(req);
@@ -162,11 +281,15 @@ export async function startOfficeServer({
         return sendJson(res, 200, { ok: true, ...result });
       }
 
-      // Hire agent API
+      // Hire & bulk-fire agent APIs
       if (pathname === '/api/agents/hire' && req.method === 'POST') {
         const body = await readJsonBody(req);
         const agent = store.hireAgent(body);
         return sendJson(res, 200, { ok: true, agent });
+      }
+      if (pathname === '/api/agents/bulk-fire' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, { ok: true, ...store.bulkFireAgents(body.agentIds, body.reason) });
       }
 
       if (pathname === '/api/demo/simulate' && req.method === 'POST') {
@@ -184,7 +307,7 @@ export async function startOfficeServer({
       }
 
       // Agent-scoped routes
-      const m = pathname.match(/^\/api\/agents\/([^/]+)\/(update|action|chat|clear-unread|fire|directives\/poll|directives\/reply)$/);
+      const m = pathname.match(/^\/api\/agents\/([^/]+)\/(update|action|chat|clear-unread|fire|move|directives\/poll|directives\/reply)$/);
       if (m && req.method === 'POST') {
         const agentId = decodeURIComponent(m[1]);
         const op = m[2];
@@ -192,6 +315,9 @@ export async function startOfficeServer({
 
         if (op === 'fire') {
           return sendJson(res, 200, { ok: true, ...store.fireAgent(agentId, body) });
+        }
+        if (op === 'move') {
+          return sendJson(res, 200, { ok: true, agent: store.moveAgent(agentId, body.companyId) });
         }
         if (op === 'update') {
           if (body.live !== false) demo.stop();
@@ -218,6 +344,26 @@ export async function startOfficeServer({
       if (pathname === '/api/directives/poll' && req.method === 'POST') {
         const body = await readJsonBody(req);
         return sendJson(res, 200, { ok: true, directives: store.pollDirectives(body.agentId || '*') });
+      }
+
+      // Safe downloadable .zip bundles (/downloads/<file>)
+      if (pathname.startsWith('/downloads/') && (req.method === 'GET' || req.method === 'HEAD')) {
+        const fileName = path.basename(pathname.slice('/downloads/'.length));
+        if (!fileName.endsWith('.zip') || fileName.includes('..')) {
+          res.writeHead(400); res.end('Invalid download filename'); return;
+        }
+        const candidates = [path.join(PUBLIC_DIR, 'downloads', fileName), path.join(DIST_DIR, fileName)];
+        const hit = candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isFile());
+        if (!hit) { res.writeHead(404); res.end('Download not found'); return; }
+        res.writeHead(200, {
+          'Content-Type': 'application/zip',
+          'Content-Disposition': `attachment; filename="${fileName}"`,
+          'Content-Length': String(fs.statSync(hit).size),
+          'Access-Control-Allow-Origin': '*',
+        });
+        if (req.method === 'HEAD') { res.end(); return; }
+        fs.createReadStream(hit).pipe(res);
+        return;
       }
 
       if (pathname === '/assets/logo.png' && fs.existsSync(ASSETS_LOGO)) {
@@ -291,6 +437,11 @@ export async function startOfficeServer({
       store.saveNow();
       for (const s of wsClients) s.destroy();
       wsClients.clear();
+      for (const sess of sseSessions.values()) {
+        clearInterval(sess.keepAlive);
+        try { sess.res.end(); } catch {}
+      }
+      sseSessions.clear();
       await new Promise((r) => server.close(r));
     },
   };
@@ -387,12 +538,21 @@ async function handleWsRpc(rawText, socket, { store, demo }) {
         return reply(executeAgentAction(store, msg.agentId, msg));
       case 'hire_agent':
         return reply({ ok: true, result: { agent: store.hireAgent(msg.payload || msg) } });
+      case 'move_agent':
+        return reply({ ok: true, result: { agent: store.moveAgent(msg.agentId, msg.companyId) } });
       case 'fire_agent':
         return reply({ ok: true, result: store.fireAgent(msg.agentId, { reason: msg.reason }) });
+      case 'bulk_fire_agents':
+        return reply({ ok: true, result: store.bulkFireAgents(msg.agentIds, msg.reason) });
       case 'create_company':
         return reply({ ok: true, result: store.createCompany(msg.payload || msg) });
       case 'delete_company':
         return reply({ ok: true, result: store.deleteCompany(msg.companyId) });
+      case 'recommend_staffing':
+        return reply({ ok: true, result: recommendStaffing(msg.payload || msg.answers || {}) });
+      case 'apply_staffing':
+        demo.stop();
+        return reply({ ok: true, result: store.applyStaffingPlan(msg.payload || msg.plan || {}) });
       case 'get_usage':
         return reply({ ok: true, result: store.getUsageReport() });
       default:

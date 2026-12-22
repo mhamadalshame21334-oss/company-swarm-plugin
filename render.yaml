@@ -3,7 +3,10 @@ services:
     name: company-swarm-office
     runtime: node
     plan: free
+    healthCheckPath: /api/health
     startCommand: node server/office-server.mjs
     envVars:
       - key: NODE_VERSION
         value: "22"
+      - key: COMPANY_MCP_TOKEN
+        sync: false

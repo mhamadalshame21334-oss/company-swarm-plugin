@@ -260,4 +260,110 @@ body.pixel-mode #canvas-container canvas { image-rendering: pixelated; image-ren
   #roster-panel { display: none; }
   .usage-kpis { grid-template-columns: repeat(2, 1fr); }
   .kanban-grid { grid-template-columns: repeat(2, 1fr); }
+  .dl-card-grid { grid-template-columns: 1fr; }
 }
+
+/* --- v2.0 Compact Top Bar & Scrollable Building Pills --- */
+#hud-top { padding: 4px 8px; gap: 5px; }
+.brand-cluster { max-width: 162px; }
+#project-name { font-size: 12px; max-width: 100px; }
+.phase-line { max-width: 118px; }
+.room-pills { max-width: 245px; overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; }
+.room-pills::-webkit-scrollbar { display: none; }
+.action-group { gap: 3px; }
+.hud-btn { padding: 4px 6px; font-size: 10px; }
+
+/* --- Inline Quick-Fire Button on Roster Rows --- */
+.roster-fire-btn {
+  border: 1px solid rgba(184, 66, 56, 0.35);
+  background: rgba(184, 66, 56, 0.12);
+  color: var(--red);
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 5px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.12s ease;
+}
+.roster-fire-btn:hover { background: rgba(184, 66, 56, 0.25); border-color: var(--red); }
+.roster-fire-btn.confirm { background: var(--red); color: #fff; border-color: var(--red); }
+body[data-lighting="night"] .roster-fire-btn { color: #fca5a5; }
+
+/* --- Team Manager Modal --- */
+.team-dept-list { display: flex; flex-direction: column; gap: 10px; max-height: 52vh; overflow-y: auto; padding-right: 2px; }
+.team-dept-card { border: 1.5px solid var(--border); border-radius: 10px; background: var(--card-bg); overflow: hidden; }
+.team-dept-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 10px; background: rgba(92, 64, 51, 0.09); border-bottom: 1px solid var(--border);
+}
+.team-dept-head strong { font-family: var(--serif); font-size: 13px; }
+.team-dept-meta { font-size: 10px; color: var(--ink-muted); }
+.team-dept-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.team-agent-row {
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px dashed var(--border);
+}
+.team-agent-row:last-child { border-bottom: none; }
+.team-agent-row img { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border-strong); flex-shrink: 0; }
+.team-agent-info { min-width: 0; flex: 1; }
+.team-agent-info strong { font-size: 11.5px; }
+.team-agent-info span { display: block; font-size: 9.5px; color: var(--ink-muted); }
+.team-move-select { background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; font-size: 10px; max-width: 155px; }
+.team-footer-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding-top: 8px; border-top: 1px solid var(--border);
+}
+.archived-details { margin-top: 6px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: rgba(92, 64, 51, 0.05); }
+.archived-details summary { cursor: pointer; font-weight: 700; font-size: 11px; color: var(--ink-muted); }
+.archived-list { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; font-size: 10.5px; }
+.core-badge { font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 999px; background: rgba(89, 105, 70, 0.2); color: var(--sage); border: 1px solid rgba(89, 105, 70, 0.45); }
+body[data-lighting="night"] .core-badge { color: #a7f3d0; }
+.fire-btn.danger { background: var(--red); color: #fff; border-color: var(--red); }
+.fire-btn.danger:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* --- Smart Staffer Grill-Me Wizard --- */
+.staffer-pill-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.staffer-pill {
+  border: 1.5px solid var(--border); background: var(--card-bg); color: var(--ink);
+  border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer; text-align: left;
+}
+.staffer-pill small { display: block; font-size: 9.5px; font-weight: 500; color: var(--ink-muted); }
+.staffer-pill.active { border-color: var(--terracotta); background: rgba(212, 130, 36, 0.22); }
+.staffer-check-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+.staffer-check {
+  display: flex; flex-direction: row !important; align-items: center; gap: 6px;
+  padding: 5px 8px; border-radius: 7px; border: 1px solid var(--border); background: var(--card-bg); font-size: 11px; font-weight: 600; cursor: pointer;
+}
+.staffer-summary-box {
+  padding: 9px 12px; border-radius: 9px; background: rgba(212, 130, 36, 0.14);
+  border: 1.5px solid rgba(212, 130, 36, 0.45); font-size: 11.5px;
+}
+.staffer-summary-box ul { margin: 5px 0 0 16px; padding: 0; font-size: 10.5px; color: var(--ink-muted); }
+.staffer-review-list { display: flex; flex-direction: column; gap: 5px; max-height: 230px; overflow-y: auto; }
+.staffer-agent-row {
+  display: flex; align-items: center; gap: 8px; padding: 5px 8px;
+  border-radius: 7px; border: 1px solid var(--border); background: var(--card-bg); font-size: 11px;
+}
+.staffer-agent-row .sa-meta { flex: 1; min-width: 0; }
+.staffer-agent-row small { display: block; color: var(--ink-muted); font-size: 9.5px; }
+.lead-badge { font-size: 8.5px; font-weight: 800; padding: 1px 5px; border-radius: 999px; background: rgba(212, 130, 36, 0.25); color: #8c4f0a; margin-left: 4px; }
+body[data-lighting="night"] .lead-badge { color: #fcd34d; }
+
+/* --- Download Plugin & AI Platforms Modal --- */
+.dl-card-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+.dl-card {
+  display: flex; flex-direction: column; gap: 6px; padding: 11px 12px;
+  border-radius: 10px; border: 1.5px solid var(--border); background: var(--card-bg);
+}
+.dl-card h3 { margin: 0; font-family: var(--serif); font-size: 13.5px; }
+.dl-card p { margin: 0; font-size: 10.5px; color: var(--ink-muted); flex: 1; }
+.dl-btn-link { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 10px; }
+.plat-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.plat-tab {
+  border: 1px solid var(--border); background: var(--card-bg); color: var(--ink-muted);
+  border-radius: 7px; padding: 5px 9px; font-size: 10.5px; font-weight: 700; cursor: pointer;
+}
+.plat-tab.active { background: var(--terracotta); color: #fffaf0; border-color: var(--terracotta); }
+.snippet-box { position: relative; background: #232b31; color: #efe7d5; border-radius: 9px; padding: 10px 12px; font-family: var(--mono); font-size: 10.5px; line-height: 1.5; white-space: pre-wrap; overflow-x: auto; max-height: 220px; }
+.copy-snippet-btn { position: absolute; top: 8px; right: 8px; }
+
