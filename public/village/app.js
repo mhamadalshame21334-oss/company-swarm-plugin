@@ -2,7 +2,7 @@
 import { GRILL_QUESTIONS, recommendStaffing } from '../js/staffing-advisor.js';
 import { OfficeAudioEngine } from '../js/audio-engine.js';
 import { connect } from './link.js';
-import { createScene } from './scene.js';
+import { createRoomView } from './view3d.js';
 import { WORDS, BUILDINGS, JOBS, TITLES, NAMES, STEPS, READY } from './words.js';
 
 const $ = (id) => document.getElementById(id);
@@ -98,14 +98,14 @@ async function enter(id, quick) {
   canvas.setAttribute('aria-label', place === HOME ? w.square : companyName(snap.companies[place]));
   if (!scene) { canvas.style.backgroundImage = `url(./art/${paintingNow()}.webp)`; paintTags(); return; }
   if (moved && !quick) { canvas.classList.add('shut'); await new Promise((r) => { setTimeout(r, 330); }); if (mine !== visit) return; }
-  await scene.open(paintingNow(), crowd().map((a) => ({ id: a.id })), cast);
+  const team = crowd().map((a) => ({ id: a.id })); await scene.open(paintingNow(), team, cast, team.length < 4);
   if (mine !== visit) return;
   moods(); paintTags(); paintTurn(); canvas.classList.remove('shut');
 }
 const moods = () => scene?.act(Object.fromEntries(agents().map((a) => [a.id, { status: statusOf(a), k: a.act?.k, name: nameOf(a), doing: busyWith(a), title: a.screenTitle || a.activeFile, lines: a.screenLines || [], dir: w.dir }])));
 
 function paintTurn() {
-  const el = $('turn'); el.hidden = !scene?.solid; if (el.hidden) return;
+  const el = $('turn'); el.hidden = !scene; if (el.hidden) return;
   el.innerHTML = [['left', 'left'], ['right', 'right'], ['in', 'plus'], ['out', 'minus'], ['rest', 'home']].map(([k, i]) => `<button class="x" data-act="look-${k}" aria-label="${w.view[k]}" title="${w.view[k]}">${icon(i)}</button>`).join('');
 }
 let tagNodes = [];
@@ -498,7 +498,7 @@ document.addEventListener('submit', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) ACTS.close();
   const by = { ArrowLeft: 'left', ArrowRight: 'right', '+': 'in', '=': 'in', '-': 'out' }[e.key];
-  if (by && scene?.solid && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.metaKey && !e.ctrlKey) ACTS[`look-${by}`]();
+  if (by && scene && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.metaKey && !e.ctrlKey) ACTS[`look-${by}`]();
 });
 
 function speakLanguage() {
@@ -512,12 +512,12 @@ function watchPointer() {
   const c = $('scene'); let down = null;
   const touch = new Map(); let gap = 0;
   const apart = () => { const [a, b] = [...touch.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-  c.addEventListener('wheel', (e) => { e.preventDefault(); if (scene.solid) scene.zoom(Math.exp(clampWheel(e.deltaY) * 0.0011)); }, { passive: false });
+  c.addEventListener('wheel', (e) => { e.preventDefault(); scene.zoom(Math.exp(clampWheel(e.deltaY) * 0.0011)); }, { passive: false });
   c.addEventListener('pointerdown', (e) => { touch.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touch.size === 2) gap = apart(); down = { x: e.clientX, y: e.clientY, far: false }; c.setPointerCapture(e.pointerId); });
   c.addEventListener('pointermove', (e) => {
     scene.look((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
     if (touch.has(e.pointerId)) touch.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (touch.size === 2) { const g = apart(); if (scene.solid && gap) scene.zoom(gap / g); gap = g; if (down) down.far = true; return; }
+    if (touch.size === 2) { const g = apart(); if (gap) scene.zoom(gap / g); gap = g; if (down) down.far = true; return; }
     if (down) { if (Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) > 6) down.far = true; if (down.far) { scene.drag(e.movementX, e.movementY); } return; }
     const hit = scene.pick(e.clientX, e.clientY); c.style.cursor = hit ? 'pointer' : '';
     if (hit !== ring) { ring = hit; scene.ring(hit || chosen); paintTags(); }
@@ -538,12 +538,12 @@ async function boot() {
   link = await connect(lang, onMessage); snap = link.snapshot;
   try {
     painted = await fetch('./art/people.json').then((r) => r.json());
-    scene = createScene($('scene')); scene.resize(); scene.light(snap.lighting); watchPointer();
+    scene = createRoomView($('scene')); scene.resize(); scene.light(snap.lighting); watchPointer();
   } catch (e) { scene = null; document.body.classList.add('flat'); toast(w.noScene); }
   place = '';
   speakLanguage();
   await enter('main-hq', true);
-  document.body.classList.add('ready'); if (scene?.solid && !store.get('turned', false)) { toast(w.view.hint); store.set('turned', true); }
+  document.body.classList.add('ready'); if (scene && !store.get('turned', false)) { toast(w.view.hint); store.set('turned', true); }
   if (scene) {
     addEventListener('resize', () => { scene.resize(); frameWorker(); });
     const loop = (t) => { if (!window.still) { scene.frame(t); placeTags(); if (soundOn) sound.playKeyClick(crowd().filter((a) => a.status === 'working').length); } requestAnimationFrame(loop); };

@@ -44,6 +44,7 @@ export function plan({ pick, thing, on, spot, V, down, far, chain, put, stood, k
 
 // Life on the square, in picture points on the ground. face: the point somebody looks at.
 export const LIFE = {
+  sparkle: [['smoke', 16, [1022, 64], 0.0163, [0.14, 0.1, 0.14]], ['pollen', 60, [600, 560], 0.0135, [16, 3, 9]]],
   middle: [0, 2.4, -15.5], turn: 34, air: '#8cc7ea',
   floor: [[330, 552], [440, 604], [560, 648], [690, 656], [830, 684], [930, 756], [800, 860], [560, 830], [420, 735], [330, 690], [262, 640], [250, 590]],
   seats: [],

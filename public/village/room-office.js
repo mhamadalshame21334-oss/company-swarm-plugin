@@ -96,6 +96,7 @@ export function plan({ pick, thing, on, spot, kAt, V }) {
 
 // Life in the room, in picture points on the floor. face: the point somebody looks at.
 export const LIFE = {
+  sparkle: [['dust', 60, [1000, 480], 0.0095, [3.6, 3, 3]], ['steam', 5, [752, 630], 0.0056, [0.06, 0.05, 0.05]]],
   floor: [[104, 604], [240, 667], [320, 716], [350, 712], [577, 806], [1236, 590], [733, 468]],
   seats: [ // like: the painted person who sat here
     { at: [448, 574], face: [472, 505], sit: 0.38, screen: 'crtA', like: 0 }, { at: [668, 527], face: [628, 455], sit: 0.38, screen: 'monB', like: 1 },

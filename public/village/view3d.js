@@ -1,16 +1,17 @@
 // Looks into a real 3D room: turn around it, rise, zoom in, follow a person. The people in it walk, sit down and work.
 import * as THREE from 'three';
+import { makeAir } from './air.js';
 import { Dweller, Living, facing, makeWays } from './life.js';
 import { makePerson, makeDesk, makeLaptop } from './people.js';
 import { buildRoom, lamps, paint, setLight, texture } from './room.js';
 import { glass, makeScreen } from './screens.js';
 
-export const ROOMS = ['office', 'bakery', 'green', 'station', 'tower', 'cottage']; // places that are built in real 3D so far
 const rad = THREE.MathUtils.degToRad;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const DOES = { working: 'desk', blocked: 'ask', war_room: 'meet', waiting: 'rest', idle: 'rest', done: 'rest' };
 
-export function createRoomView(canvas, renderer) {
+export function createRoomView(canvas) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // paintings are shown exactly as drawn
   const world = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(); const MID = new THREE.Vector3(0, 1.2, -8.2); // the middle of the room
   let eye = { w: 1344, h: 756, f: 820, horizon: 250, height: 3 }; let REST = { turn: 0, high: 3, far: 8.2 }; // the painter's own place
   let sides = 58;
@@ -18,17 +19,10 @@ export function createRoomView(canvas, renderer) {
   const now = { ...REST, at: MID.clone(), x: 0, y: 0 }; const goal = { ...REST }; const lean = { x: 0, y: 0, tx: 0, ty: 0 };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let clock = 0; let cw = 1; let ch = 1; let size = 1;
 
-  const dust = (() => {
-    const n = 70; const g = new THREE.BufferGeometry(); const p = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) p.set([1.2 + Math.random() * 4, Math.random() * 3.2, -9.5 + Math.random() * 3.5], i * 3);
-    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    return new THREE.Points(g, new THREE.PointsMaterial({ color: '#fff0c0', size: 0.022, transparent: true, opacity: 0.6, depthWrite: false }));
-  })();
-
   // ---------- the room, its ways and its screens ----------
   async function ready(name) {
     const r = await buildRoom(name); const { life, stand, eye: { kAt, spot, on, height } } = r.userData; const P = ([x, y], h = 0) => on(x, y, h);
-    const floor = life.floor.map((p) => P(p)); r.userData.ways = null;
+    const floor = life.floor.map((p) => P(p)); r.userData.air = makeAir(life.sparkle || [], r.userData.eye); r.add(r.userData.air.points);
     const seat = (s) => { const pos = P(s.at); return { ...s, pos, yaw: facing(pos, P(s.face)), pose: 'type' }; };
     const desk = (d) => { const p = P(d.at); const yaw = rad(d.turn); return { made: true, desk: p, yaw, pos: new THREE.Vector3(p.x - Math.sin(yaw) * 0.42, 0, p.z - Math.cos(yaw) * 0.42), sit: 0.34, pose: 'type' }; };
     r.userData.seats = [...life.seats.map(seat), ...life.desks.map(desk)];
@@ -58,7 +52,7 @@ export function createRoomView(canvas, renderer) {
     if (villagers) u.people.forEach((_, i) => { if (!taken.has(`${name}-${i}`) && jobs.length < 7) jobs.push({ id: `villager:${name}:${i}`, look: `${name}-${i}`, free: true }); });
     const same = room === next; const keep = same ? people : {}; // people who stay keep doing what they do
     const cast = await Promise.all(jobs.map(async (j) => (keep[j.id]?.art === j.look ? keep[j.id] : { id: j.id, art: j.look, free: j.free, body: await makePerson(j.look), face: await texture(`./room/head-${j.look}.webp`), hop: 0, high: 0 })));
-    if (!same) { if (room) world.remove(room); room = next; world.add(room, dust); eye = u.eye; MID.set(...(u.life.middle || [0, 1.2, -8.2])); REST = { turn: 0, high: eye.height, far: -MID.z }; sides = u.life.turn || 58; back.setStyle(u.life.air || '#3b2f27', THREE.LinearSRGBColorSpace); resize(); Object.assign(goal, REST); Object.assign(now, REST); now.at.copy(MID); }
+    if (!same) { if (room) world.remove(room); room = next; world.add(room); eye = u.eye; MID.set(...(u.life.middle || [0, 1.2, -8.2])); REST = { turn: 0, high: eye.height, far: -MID.z }; sides = u.life.turn || 58; back.setStyle(u.life.air || '#3b2f27', THREE.LinearSRGBColorSpace); resize(); Object.assign(goal, REST); Object.assign(now, REST); now.at.copy(MID); }
     actors.forEach((a) => { if (!cast.includes(a)) { world.remove(a.body.group, a.shadow, ...(a.props || [])); a.d.leave(); a.body.drop(); a.screen?.drop?.(); } });
     // desks: the one from the picture first, then any free one, then a new little desk
     const seats = u.seats; const used = new Set(cast.filter((a) => a.home).map((a) => a.home)); const workers = cast.filter((a) => !a.free);
@@ -102,7 +96,7 @@ export function createRoomView(canvas, renderer) {
     boardId = chosen; board.show({ id: chosen, ...work[chosen], face: people[chosen]?.face }); if (!stay) boardAt = clock + 8;
   }
 
-  function resize() { cw = canvas.clientWidth || 1; ch = canvas.clientHeight || 1; size = cw < ch ? (ch / eye.h) * 0.74 : Math.max(cw / eye.w, ch / eye.h); }
+  function resize() { cw = canvas.clientWidth || 1; ch = canvas.clientHeight || 1; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(cw, ch, false); size = cw < ch ? (ch / eye.h) * 0.74 : Math.max(cw / eye.w, ch / eye.h); }
   const want = new THREE.Vector3();
   function aim(dt, instant) {
     const k = instant || calm ? 1 : 1 - Math.exp(-dt * 5); const f = focus && people[focus];
@@ -131,13 +125,15 @@ export function createRoomView(canvas, renderer) {
     body.move(dt, clock + a.id.length * 1.7, { speed: d.speed, seat, busy: d.busy, turn: THREE.MathUtils.radToDeg(look), calm, quick });
   }
 
-  function frame(dt, instant) {
+  let last = 0;
+  function frame(time, instant) { // time in milliseconds, as the browser gives it
+    const dt = instant ? 0.016 : clamp((time - last) / 1000 || 0.016, 0, 0.05); last = time;
     if (!room) return; clock += dt; living.clock = clock; lamps.value = calm ? 0.5 : 0.5 + 0.3 * Math.sin(clock * 5.3) * Math.sin(clock * 2.1);
     aim(dt, instant); actors.forEach((a) => move(a, dt, 0, false));
     if (clock > boardAt) turnBoard(false); actors.forEach((a) => a.screen?.tick(dt, clock)); room.userData.board?.tick(dt, clock); for (const s of Object.values(room.userData.screens)) if (!actors.some((a) => a.screen?.map === s.map)) { s.show(null); s.tick(dt, clock); }
     const f = focus && people[focus]; const near = f && seen(f.d.pos); // nobody stands in the way of the person you talk to
     actors.forEach((a) => { const p = f && a !== f ? seen(a.d.pos) : null; const show = !p || p.depth > near.depth - 0.1 || Math.abs(p.x - near.x) > (0.9 * eye.f * size) / p.depth / 1.6; a.body.group.visible = show; a.shadow.visible = show && !a.d.seat; });
-    const p = dust.geometry.attributes.position; if (!calm) { for (let i = 0; i < p.count; i++) p.setY(i, (p.getY(i) + dt * 0.05) % 3.2); p.needsUpdate = true; }
+    if (!calm || instant) room.userData.air.move(clock, eye.f * size * renderer.getPixelRatio());
     renderer.setClearColor(back, 1); renderer.render(world, camera);
   }
   const back = new THREE.Color().setStyle('#3b2f27', THREE.LinearSRGBColorSpace);
@@ -157,7 +153,7 @@ export function createRoomView(canvas, renderer) {
     },
     ring(id) { actors.forEach((a) => a.body.ring(a.id === id)); },
     focus(id, space) { focus = id; pad = space || {}; if (id && people[id]) people[id].hop = 1; turnBoard(true); },
-    hop(id) { if (people[id]) people[id].hop = 1; }, mood() {}, walk() { return false; },
+    hop(id) { if (people[id]) people[id].hop = 1; },
     /** Someone walks over to a teammate. carry: what they bring. */
     visit(from, to, carry) { const a = people[from]; const b = people[to]; if (a && b) a.d.visitTo(b.d, carry); },
     cheer() { actors.forEach((a) => { a.d.want = 'cheer'; a.d.until = clock + Math.random() * 0.8; }); },
@@ -166,6 +162,6 @@ export function createRoomView(canvas, renderer) {
     turn(d) { goal.turn = clamp(goal.turn + d, -sides, sides); },
     zoom(by) { goal.far = clamp(goal.far * by, REST.far * 0.37, REST.far * 1.17); },
     rest() { Object.assign(goal, REST); },
-    light: setLight, debug: () => ({ living, people }),
+    renderer, light: setLight, debug: () => ({ living, people }),
   };
 }

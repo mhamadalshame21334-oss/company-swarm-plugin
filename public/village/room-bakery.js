@@ -82,6 +82,7 @@ export function plan({ pick, thing, on, spot, kAt, V, wallOf, group }) {
 
 // Life in the room, in picture points on the floor. face: the point somebody looks at.
 export const LIFE = {
+  sparkle: [['spark', 14, [246, 425], 0.0071, [0.5, 0.2, 0.05]], ['steam', 10, [784, 338], 0.0072, [0.2, 0.05, 0.1]], ['dust', 34, [600, 520], 0.0072, [6, 2, 3]]],
   middle: [0, 1, -12.2], turn: 42, air: '#a9d3ea',
   floor: [[60, 612], [504, 826], [716, 734], [1080, 566], [1080, 500], [609, 416], [60, 580]],
   seats: [

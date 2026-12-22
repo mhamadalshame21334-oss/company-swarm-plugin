@@ -3,7 +3,7 @@ export const EYE = { f: 1000, horizon: 440, height: 1.5 }; export const BACK = t
 export function plan({ pick, thing, on, spot, V, wallOf, down, flat, far, chain, stood, kAt }) {
   const wood = '#8a5a34'; const dark = '#5b3a24'; const stone = '#9a9287'; const plaster = '#c9a87c';
   far('back', -48, {}, -14, 60, 90, '#6d7a45');
-  const floorP = pick('shell', '#c99a68'); const s = pick('shell', plaster, 0); const b = pick('front', dark); const D = pick('solid', wood);
+  const floorP = pick('shell', '#c99a68', 0.3); const s = pick('shell', plaster, 0); const b = pick('front', dark); const D = pick('solid', wood);
   // platform, its stone edge, and the ground with the tracks below
   const wall = [[903, 526], [1344, 651]]; const wr = wallOf(...wall);
   const deck = [on(190, 763), on(577, 478), on(700, 478), on(905, 527), on(1500, 695)]; const near = [on(1500, 1250), on(-260, 1086)];
@@ -51,6 +51,7 @@ export function plan({ pick, thing, on, spot, V, wallOf, down, flat, far, chain,
 
 // Life on the platform, in picture points on the floor. face: the point somebody looks at.
 export const LIFE = {
+  sparkle: [['smoke', 22, [240, 312], 0.0091, [0.12, 0.1, 0.12]], ['dust', 40, [640, 500], 0.0072, [6, 2.4, 6]]],
   middle: [0, 1.1, -6.9], turn: 34, air: '#eab27c',
   floor: [[330, 756], [590, 520], [690, 500], [905, 550], [1180, 640], [1150, 790], [860, 900], [330, 900]],
   seats: [],
