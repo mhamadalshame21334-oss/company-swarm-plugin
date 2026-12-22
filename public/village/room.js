@@ -123,12 +123,32 @@ export function puff({ image, x = 0, y = 0, w, h, sheet = [image.width, image.he
 }
 export function cutout(map, rear = map) {
   return new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { ...shared, map: { value: map }, rear: { value: rear }, ring: { value: 0 }, bob: { value: 0 }, sway: { value: 0 }, tall: { value: 100 } },
-    vertexShader: `attribute float back; varying vec2 u; varying float b; varying vec3 n; uniform float bob; uniform float sway; uniform float tall;
-      void main() { u = uv; b = back; n = normalize(mat3(modelMatrix) * normal); vec3 p = position; float t = p.y / tall; p.y *= 1.0 + bob * t; p.x += sway * t * t * tall; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: `uniform sampler2D map; uniform sampler2D rear; uniform float ring; varying vec2 u; varying float b; varying vec3 n; ${GRADE}
-      void main() { vec4 c = b > 0.0 ? texture2D(map, u) : texture2D(rear, u); float edge = clamp((c.a - 0.5) / max(fwidth(c.a), 0.001) + 0.5, 0.0, 1.0); if (edge < 0.02) discard;
-        c.rgb *= b > 0.0 ? 1.0 : 0.9; c.rgb = mix(c.rgb, vec3(1.0, 0.86, 0.36), ring * smoothstep(0.22, 0.06, abs(n.z))); gl_FragColor = vec4(grade(c.rgb), edge); }`,
+    side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { ...shared, map: { value: map }, rear: { value: rear }, ring: { value: 0 }, bob: { value: 0 }, sway: { value: 0 }, tall: { value: 100 }, tuck: { value: new THREE.Vector2() } },
+    vertexShader: `attribute float back; uniform vec2 tuck; varying vec2 u; varying vec2 inner; varying vec3 eye; varying float aside; varying float b; varying vec3 n; uniform float bob; uniform float sway; uniform float tall;
+      void main() { u = uv; b = back; inner = uv - vec2(normal.x * (back > 0.0 ? 1.0 : -1.0), normal.y) * tuck * pow(length(normal.xy), 3.0); n = normalize(mat3(modelMatrix) * normal); vec3 p = position; float t = p.y / tall; p.y *= 1.0 + bob * t; p.x += sway * t * t * tall; vec4 w = modelMatrix * vec4(p, 1.0); eye = cameraPosition - w.xyz; aside = 1.0 - abs(dot(normalize(modelMatrix[2].xyz), normalize(vec3(eye.x, 0.0, eye.z)))); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform sampler2D map; uniform sampler2D rear; uniform vec2 tuck; varying vec2 inner; varying vec3 eye; varying float aside; uniform float ring; varying vec2 u; varying float b; varying vec3 n; ${GRADE}
+      void main() { vec4 c = b > 0.0 ? texture2D(map, u) : texture2D(rear, u); float edge = clamp((c.a - 0.5) / max(fwidth(c.a), 0.001) + 0.5, 0.0, 1.0); float turned = tuck.x > 0.0 ? smoothstep(0.08, 0.35, aside) : 0.0; edge = max(edge, turned * step(0.02, c.a)); if (edge < 0.02) discard;
+        float facing = abs(dot(normalize(n), normalize(eye)));
+        if (tuck.x > 0.0) c.rgb = mix(c.rgb, mix((b > 0.0 ? texture2D(map, inner) : texture2D(rear, inner)).rgb, vec3(0.26, 0.16, 0.11), smoothstep(0.26, 0.10, facing) * 0.85), turned); // colour from further in, and an ink line where the shape turns away from you
+        c.rgb *= b > 0.0 ? 1.0 : 0.9; c.rgb = mix(c.rgb, vec3(1.0, 0.86, 0.36), ring * smoothstep(0.34, 0.1, facing)); gl_FragColor = vec4(grade(c.rgb), edge); }`,
+  });
+}
+
+// Soft paint for round bodies: three tones of one colour, like the picture. shell: draws an ink line around a shape instead.
+export function paint(colour, { map = null, shell = 0 } = {}) {
+  return new THREE.ShaderMaterial({
+    side: shell ? THREE.BackSide : THREE.FrontSide, uniforms: { ...shared, base: { value: new THREE.Color().setStyle(colour, THREE.LinearSRGBColorSpace) }, map: { value: map }, shell: { value: shell } }, defines: { ...(map && { CLOTH: 1 }), ...(shell && { INK: 1 }) },
+    vertexShader: `varying vec3 n; varying vec2 u; varying vec3 p; uniform float shell;
+      void main() { u = uv; p = position; mat3 m = mat3(modelMatrix); n = normalize(m * (normal / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2])))); vec4 w = modelMatrix * vec4(position, 1.0); w.xyz += n * shell; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform vec3 base; uniform sampler2D map; varying vec3 n; varying vec2 u; varying vec3 p; ${GRADE}
+      void main() { vec3 c = base;
+        #ifdef CLOTH
+        c *= texture2D(map, u).rgb;
+        #endif
+        #ifndef INK
+        float l = dot(normalize(n), normalize(vec3(-0.45, 0.75, 0.6))); c *= mix(vec3(0.64, 0.58, 0.62), vec3(1.0), smoothstep(-0.35, 0.25, l)); c += 0.07 * smoothstep(0.55, 0.95, l);
+        #endif
+        gl_FragColor = vec4(grade(c), 1.0); }`,
   });
 }
 
@@ -142,16 +162,16 @@ export async function texture(src) { const i = await image(src); const t = new T
 export async function buildRoom(name, base = './room/') {
   const [spec, front, shell, solid, things, sheet] = await Promise.all([import(`./room-${name}.js`), texture(`${base}${name}-front.webp`), texture(`${base}${name}-shell.webp`), texture(`${base}${name}-solid.webp`), texture(`${base}${name}-things.webp`), fetch(`${base}${name}.json`).then((r) => r.json())]);
   const group = new THREE.Group();
-  const solids = new Map();
+  const solids = new Map(); const stand = []; // what stands in the way on the floor
   // pick(picture, colour): a pile of faces painted from one picture. shell is the empty room, solid the
   // furniture with nothing in front of it, front the whole picture.
-  const pick = (which, colour, grain = 1) => { const key = which + colour + grain; if (!solids.has(key)) solids.set(key, { faces: new Faces(), which, colour, grain }); return solids.get(key).faces; };
+  const pick = (which, colour, grain = 1) => { const key = which + colour + grain; if (!solids.has(key)) { const faces = new Faces(); const block = faces.block; faces.block = (foot, h0, h1) => { if (h0 < 0.7) stand.push({ poly: foot.map((a) => ({ x: a.x, z: a.z })) }); return block.call(faces, foot, h0, h1); }; solids.set(key, { faces, which, colour, grain }); } return solids.get(key).faces; };
   const skin = cutout(things);
   // thing(name, k): stands a cut out thing at depth k. cross: a second one turned sideways, for plants
   const thing = (id, k, { round = 8, cross = 0 } = {}) => {
     const [x, y, w, h, sx, sy] = sheet.things[id];
     const g = puff({ image: things.image, x: sx, y: sy, w, h, round, step: 2 });
-    const foot = spot(x + w / 2, y + h, k);
+    const foot = spot(x + w / 2, y + h, k); if (foot.y < 0.2) stand.push({ x: foot.x, z: foot.z, r: Math.min(0.32, (w * k) / 3), id });
     // things grow along the painter's line of sight, so from the front they match the picture exactly
     const m = new THREE.Mesh(g, skin); m.position.copy(foot); m.scale.set(k, k, k); group.add(m);
     if (cross) { const t = new THREE.Mesh(g, skin); t.position.copy(foot); t.scale.set(k * cross, k * 0.98, k); t.rotation.y = Math.PI / 2; group.add(t); }
@@ -159,6 +179,6 @@ export async function buildRoom(name, base = './room/') {
   };
   spec.plan({ pick, thing, on, spot, kAt, V: (x, y, z) => new THREE.Vector3(x, y, z) });
   for (const { faces, which, colour, grain } of solids.values()) group.add(faces.mesh(painted({ shell, front, solid }[which], colour, grain)));
-  group.userData = { people: sheet.people.map((box, i) => ({ box, k: spec.PEOPLE[i] })), spots: spec.SPOTS };
+  group.userData = { people: sheet.people.map((box, i) => ({ box, k: spec.PEOPLE[i] })), spots: spec.SPOTS, stand, life: spec.LIFE };
   return group;
 }

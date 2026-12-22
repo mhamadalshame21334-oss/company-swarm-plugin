@@ -96,3 +96,19 @@ export function plan({ pick, thing, on, spot, kAt, V }) {
 // Where the painted people are (depth), and free places to stand for new people: x, feet, height in picture pixels
 export const PEOPLE = [0.00835, 0.0089, 0.0073, 0.0079, 0.0095];
 export const SPOTS = [[985, 640, 142], [840, 700, 158], [440, 632, 146], [600, 560, 122], [1080, 660, 146], [900, 560, 118], [350, 640, 146]];
+
+// Life in the room, in picture points on the floor. face: the point somebody looks at.
+export const LIFE = {
+  floor: [[104, 604], [240, 667], [320, 716], [350, 712], [577, 806], [1236, 590], [733, 468]],
+  seats: [ // like: the painted person who sat here
+    { at: [448, 574], face: [472, 505], sit: 0.38, screen: 'crtA', like: 0 }, { at: [668, 527], face: [628, 455], sit: 0.38, screen: 'monB', like: 1 },
+    { at: [722, 652], face: [640, 668], sit: 0.34, like: 2 }, { at: [519, 752], face: [572, 690], sit: 0.32, laptop: [[562, 664], 0.46] }, { at: [606, 516], face: [556, 484], sit: 0.36, like: 3 },
+  ],
+  desks: [{ at: [985, 636], turn: -120 }, { at: [860, 690], turn: -120 }, { at: [905, 575], turn: -125 }, { at: [1090, 645], turn: -120 }, { at: [745, 735], turn: -118 }, { at: [395, 690], turn: 115 }],
+  rest: [{ at: [218, 609], face: [330, 640], sit: 0.36, step: [262, 622] }, { at: [287, 588], face: [390, 620], sit: 0.36, step: [330, 604] }, { at: [830, 540], face: [760, 640], pose: 'drink', carry: 'cup' }, { at: [775, 520], face: [740, 480], pose: 'read', carry: 'book' }, { at: [1130, 612], face: [1090, 700], pose: 'read', carry: 'book' }, { at: [420, 625], face: [500, 720], pose: 'drink', carry: 'cup' }],
+  front: [[790, 712], [872, 700], [955, 676], [1040, 650]], meet: [905, 618],
+  screens: { // corners in the picture: top left, top right, bottom right, bottom left
+    crtA: { on: [[479.5, 442.5], [510.5, 451], [507, 479.5], [476, 470.5]], y: 485, h: 0.62, out: 0.13 }, monB: { on: [[606, 412.5], [637.5, 408], [637.5, 432.5], [604.5, 437]], y: 446, h: 0.62, out: 0.07 },
+  },
+  board: { on: [[548, 236], [698, 236], [698, 330], [548, 330]], k: 0.0111 }, wood: '#b9824c',
+};

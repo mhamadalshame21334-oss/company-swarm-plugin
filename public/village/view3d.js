@@ -1,16 +1,19 @@
-// Looks into a real 3D room: turn around it, rise, zoom in, follow a person.
+// Looks into a real 3D room: turn around it, rise, zoom in, follow a person. The people in it walk, sit down and work.
 import * as THREE from 'three';
-import { EYE, buildRoom, cutout, kAt, lamps, on, puff, setLight, spot, texture } from './room.js';
+import { Dweller, Living, facing, makeWays } from './life.js';
+import { makePerson, makeDesk, makeLaptop } from './people.js';
+import { EYE, buildRoom, lamps, on, paint, setLight, spot, texture } from './room.js';
+import { glass, makeScreen } from './screens.js';
 
 export const ROOMS = ['office']; // places that are built in real 3D so far
-const MID = new THREE.Vector3(0, 1.2, -8.2); // the middle of the room
 const REST = { turn: 0, high: 3, far: 8.2 }; // the painter's own place
 const rad = THREE.MathUtils.degToRad;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const DOES = { working: 'desk', blocked: 'ask', war_room: 'meet', waiting: 'rest', idle: 'rest', done: 'rest' };
 
-export function createRoomView(canvas, renderer, art) {
-  const world = new THREE.Scene(); const camera = new THREE.PerspectiveCamera();
-  const rooms = new Map(); let room = null; let actors = []; let people = {}; let focus = null; let pad = {};
+export function createRoomView(canvas, renderer) {
+  const world = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(); const MID = new THREE.Vector3(0, 1.2, -8.2); // the middle of the room
+  const rooms = new Map(); let room = null; let actors = []; let people = {}; let focus = null; let pad = {}; let living = null; let work = {}; let boardAt = 0; let boardId = null;
   const now = { ...REST, at: MID.clone(), x: 0, y: 0 }; const goal = { ...REST }; const lean = { x: 0, y: 0, tx: 0, ty: 0 };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let clock = 0; let cw = 1; let ch = 1; let size = 1;
 
@@ -21,32 +24,81 @@ export function createRoomView(canvas, renderer, art) {
     return new THREE.Points(g, new THREE.PointsMaterial({ color: '#fff0c0', size: 0.022, transparent: true, opacity: 0.6, depthWrite: false }));
   })();
 
-  async function person({ id, look, place }) {
-    const own = /^office-\d$/.test(look); const file = own ? `./room/${look}.webp` : `${art}${look}.webp`;
-    const front = await texture(file); const wide = front.image.width; const w = own ? wide / 2 : wide; const h = front.image.height;
-    let rear = front;
-    if (own) { front.repeat.x = 1; } else if (look.endsWith('-front')) rear = await texture(`${art}${look.replace('-front', '-back')}.webp`);
-    const g = puff({ image: front.image, w, h, round: w * 0.3, step: 2 });
-    if (own) { const u = g.attributes.uv; const b = g.attributes.back; for (let i = 0; i < u.count; i++) if (b.getX(i) < 0) u.setX(i, u.getX(i) + 0.5); }
-    const m = cutout(front, rear); m.uniforms.tall.value = h;
-    const mesh = new THREE.Mesh(g, m); const s = place.k * (place.h / h); mesh.scale.setScalar(s); mesh.position.copy(place.foot);
-    return { id, art: look, mesh, home: place.foot.clone(), seated: place.seated, half: place.half, high: h * s, wide: w * s, phase: Math.random() * 6, mood: 'work', hop: 0, path: null, face: 0 };
+  // ---------- the room, its ways and its screens ----------
+  async function ready(name) {
+    const r = await buildRoom(name); const { life, stand } = r.userData; const P = ([x, y], h = 0) => on(x, y, h);
+    const floor = life.floor.map((p) => P(p)); r.userData.ways = null;
+    const seat = (s) => { const pos = P(s.at); return { ...s, pos, yaw: facing(pos, P(s.face)), pose: 'type' }; };
+    const desk = (d) => { const p = P(d.at); const yaw = rad(d.turn); return { made: true, desk: p, yaw, pos: new THREE.Vector3(p.x - Math.sin(yaw) * 0.42, 0, p.z - Math.cos(yaw) * 0.42), sit: 0.34, pose: 'type' }; };
+    r.userData.seats = [...life.seats.map(seat), ...life.desks.map(desk)];
+    r.userData.rest = life.rest.map((s) => ({ ...s, shared: true, pos: P(s.at), yaw: facing(P(s.at), P(s.face)), pose: s.pose || 'sit' }));
+    r.userData.front = life.front.map((p) => P(p)); r.userData.meet = P(life.meet); r.userData.floor = floor; r.userData.stand = stand;
+    r.userData.shadows = new Map(); const screens = (r.userData.screens = {}); const eye = new THREE.Vector3(0, EYE.height, 0);
+    for (const [id, s] of Object.entries(life.screens || {})) { // glass on a painted monitor, a little in front of it
+      const k = (EYE.height - s.h) / (s.y - EYE.horizon); const c = s.on.map(([x, y]) => { const p = spot(x, y, k); return p.addScaledVector(eye.clone().sub(p).normalize(), s.out); });
+      const screen = makeScreen(); screens[id] = screen; r.add(glass(screen.map, c));
+    }
+    if (life.board) { // the big board that shows everybody's work in turn
+      const b = life.board; const c = b.on.map(([x, y]) => spot(x, y, b.k)); const board = makeScreen({ w: 512, h: Math.round((512 * c[0].distanceTo(c[3])) / c[0].distanceTo(c[1])), big: true }); r.userData.board = board;
+      const m = glass(board.map, c); m.userData.board = true; r.add(m); r.userData.boardGlass = m;
+      const mid = c[0].clone().add(c[2]).multiplyScalar(0.5); const wide = c[0].distanceTo(c[1]); const high = c[0].distanceTo(c[3]); const across = c[1].clone().sub(c[0]).normalize(); const up = c[0].clone().sub(c[3]).normalize(); const back = across.clone().cross(up);
+      const frame = new THREE.Group(); frame.matrix.makeBasis(across, up, back); frame.quaternion.setFromRotationMatrix(frame.matrix); frame.position.copy(mid);
+      const wood = paint('#8f5f3a'); const ink = paint('#4a2d20', { shell: 0.012 }); const t = 0.075; const bar = (w, h, x, y) => { const g = new THREE.BoxGeometry(w, h, 0.09); for (const q of [wood, ink]) { const n = new THREE.Mesh(g, q); n.position.set(x, y, 0); frame.add(n); } };
+      bar(wide + t * 2, t, 0, high / 2 + t / 2); bar(wide + t * 2, t, 0, -high / 2 - t / 2); bar(t, high, -wide / 2 - t / 2, 0); bar(t, high, wide / 2 + t / 2, 0); const rear = new THREE.Mesh(new THREE.BoxGeometry(wide, high, 0.03), wood); rear.position.z = -0.03; frame.add(rear); r.add(frame);
+    }
+    return r;
   }
 
+  const shade = new THREE.MeshBasicMaterial({ color: '#2a1608', transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); const disc = new THREE.CircleGeometry(0.2, 24).rotateX(-Math.PI / 2);
+
   async function open(name, team, casting, villagers) {
-    if (!rooms.has(name)) rooms.set(name, buildRoom(name)); const next = await rooms.get(name);
-    const { people: painted, spots } = next.userData; const used = new Set(); const jobs = []; let free = 0;
-    const own = (i) => { const { box: [x, y, w, h], k } = painted[i]; return { foot: spot(x + w / 2, y + h, k), k, h, seated: i < 3, half: i === 2 }; };
-    for (const t of team) {
-      const look = casting[t.id] || 'x-office-front'; const i = look.startsWith(`${name}-`) ? +look.split('-')[1] : -1;
-      if (i >= 0 && !used.has(i)) { used.add(i); jobs.push({ id: t.id, look, place: own(i) }); } else if (free < spots.length) { const [x, y, h] = spots[free++]; jobs.push({ id: t.id, look, place: { foot: on(x, y), k: kAt(y), h } }); }
+    if (!rooms.has(name)) rooms.set(name, ready(name)); const next = await rooms.get(name); const { userData: u } = next;
+    const jobs = team.map((t) => ({ id: t.id, look: casting[t.id] || 'x-office-front' })); const taken = new Set(jobs.map((j) => j.look));
+    if (villagers) u.people.forEach((_, i) => { if (!taken.has(`${name}-${i}`) && jobs.length < 7) jobs.push({ id: `villager:${name}:${i}`, look: `${name}-${i}`, free: true }); });
+    const same = room === next; const keep = same ? people : {}; // people who stay keep doing what they do
+    const cast = await Promise.all(jobs.map(async (j) => (keep[j.id]?.art === j.look ? keep[j.id] : { id: j.id, art: j.look, free: j.free, body: await makePerson(j.look), face: await texture(`./room/head-${j.look}.webp`), hop: 0, high: 0 })));
+    if (!same) { if (room) world.remove(room); room = next; world.add(room, dust); Object.assign(goal, REST); Object.assign(now, REST); now.at.copy(MID); }
+    actors.forEach((a) => { if (!cast.includes(a)) { world.remove(a.body.group, a.shadow, ...(a.props || [])); a.d.leave(); a.body.drop(); a.screen?.drop?.(); } });
+    // desks: the one from the picture first, then any free one, then a new little desk
+    const seats = u.seats; const used = new Set(cast.filter((a) => a.home).map((a) => a.home)); const workers = cast.filter((a) => !a.free);
+    for (const a of workers) if (!a.home) { const own = seats.find((s) => s.like != null && `${name}-${s.like}` === a.art && !used.has(s)); if (own) { a.home = own; used.add(own); } }
+    for (const a of workers) if (!a.home) { a.home = seats.find((s) => !used.has(s)) || { ...seats[seats.length - 1], pos: seats[seats.length - 1].pos.clone().add(new THREE.Vector3(0.4, 0, 0.3)) }; used.add(a.home); }
+    const extra = [];
+    for (const a of workers) {
+      if (!a.props) { a.props = [];
+        if (a.home.made) { a.screen = makeScreen(); const d = makeDesk(a.screen, u.life.wood); d.position.copy(a.home.desk); d.rotation.y = a.home.yaw + Math.PI; a.props.push(d); }
+        if (a.home.laptop) { a.screen = makeScreen(); const [[x, y], h] = a.home.laptop; const d = makeLaptop(a.screen); d.position.copy(on(x, y, h)); d.rotation.y = a.home.yaw + Math.PI; a.props.push(d); }
+        if (u.screens[a.home.screen]) a.screen = { ...u.screens[a.home.screen], drop: null };
+        if (a.props.length) world.add(...a.props);
+      }
+      if (a.home.made) extra.push({ x: a.home.desk.x, z: a.home.desk.z, r: 0.3 });
     }
-    if (villagers) painted.forEach((_, i) => { if (!used.has(i)) jobs.push({ id: `villager:${name}:${i}`, look: `${name}-${i}`, place: own(i) }); });
-    const cast = await Promise.all(jobs.map(person));
-    if (room !== next) { if (room) world.remove(room); room = next; world.add(room, dust); Object.assign(goal, REST); Object.assign(now, REST); now.at.copy(MID); }
-    actors.forEach((a) => { world.remove(a.mesh); a.mesh.geometry.dispose(); a.mesh.material.dispose(); });
-    actors = cast; actors.forEach((a) => world.add(a.mesh)); people = Object.fromEntries(actors.map((a) => [a.id, a]));
-    if (focus && !people[focus]) focus = null;
+    const ways = makeWays(u.floor, [...u.stand, ...extra]);
+    const old = living; living = new Living({ ways, seats, rest: u.rest, front: u.front, meet: u.meet, eye: new THREE.Vector3(0, 0, 0) }); living.clock = old?.clock || 0; if (!same) u.rest.forEach((p) => { p.by = null; });
+    for (const a of cast) {
+      if (!a.d) {
+        const home = a.home || living.leisure({}); if (home.shared) home.by = a.id;
+        a.d = new Dweller(a.id, a.body, home, living); a.d.want = a.free ? 'rest' : 'desk'; a.d.until = Math.random() * 8 + living.clock; a.high = a.body.high; a.shadow = new THREE.Mesh(disc, shade); world.add(a.body.group, a.shadow);
+      }
+      a.d.room = living;
+    }
+    living.people = cast.map((a) => a.d); actors = cast; people = Object.fromEntries(actors.map((a) => [a.id, a])); act(work);
+    actors.forEach((a) => move(a, 0.001, 0, true)); if (focus && !people[focus]) focus = null;
+  }
+
+  /** What everybody is doing: { id: { status, k, name, doing, title, lines, dir } } */
+  function act(all) {
+    work = all;
+    for (const a of actors) {
+      const w = all[a.id]; if (!w || a.free) continue; a.d.set(DOES[w.status] || 'desk', w.k === 'read' || w.k === 'search' ? 0.45 : 1);
+      a.screen?.show(w.status === 'working' ? { id: a.id, ...w } : { id: a.id, k: w.status === 'blocked' ? 'ask' : 'wait', title: w.title, lines: w.lines });
+    }
+    turnBoard(true);
+  }
+  function turnBoard(stay) {
+    const board = room?.userData.board; if (!board) return; const list = Object.keys(work).filter((id) => work[id].status === 'working'); const pool = list.length ? list : Object.keys(work);
+    if (!pool.length) { board.show(null); return; } const chosen = focus && work[focus] ? focus : stay && pool.includes(boardId) ? boardId : pool[(pool.indexOf(boardId) + 1) % pool.length];
+    boardId = chosen; board.show({ id: chosen, ...work[chosen], face: people[chosen]?.face }); if (!stay) boardAt = clock + 8;
   }
 
   function resize() { cw = canvas.clientWidth || 1; ch = canvas.clientHeight || 1; size = cw < ch ? (ch / EYE.h) * 0.74 : Math.max(cw / EYE.w, ch / EYE.h); }
@@ -54,7 +106,7 @@ export function createRoomView(canvas, renderer, art) {
   function aim(dt, instant) {
     const k = instant || calm ? 1 : 1 - Math.exp(-dt * 5); const f = focus && people[focus];
     lean.x += (lean.tx - lean.x) * Math.min(1, dt * 3); lean.y += (lean.ty - lean.y) * Math.min(1, dt * 3);
-    want.copy(MID); if (f) want.copy(f.mesh.position).setY(f.mesh.position.y + f.high * 0.55);
+    want.copy(MID); if (f) want.copy(f.d.pos).setY((f.d.seat ? f.d.seat * 0.5 : 0) + f.high * 0.5);
     else { const closer = clamp((REST.far - goal.far) / REST.far, 0, 1); want.y += closer * 0.2; }
     now.at.lerp(want, k); now.turn += (goal.turn - now.turn) * k; now.high += ((f ? now.at.y + 0.55 + (goal.high - 3) * 0.5 : goal.high) - now.high) * k; now.far += ((f ? (cw < ch ? 4.4 : 3.3) : goal.far) - now.far) * k;
     const sway = calm ? 0 : Math.sin(clock * 0.21) * 1.3; const turn = rad(now.turn + sway + lean.x * 2.2);
@@ -68,52 +120,51 @@ export function createRoomView(canvas, renderer, art) {
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); return turn;
   }
 
-  function act(a, dt, turn) {
-    const u = a.mesh.material.uniforms; const pace = { work: 2.6, think: 1.2, rest: 0.9, talk: 5 }[a.mood] || 2; const beat = calm ? 0 : Math.sin(clock * pace + a.phase);
-    u.bob.value = 0.014 * beat; u.sway.value = calm ? 0 : 0.012 * Math.sin(clock * pace * 0.5 + a.phase); let lift = 0;
-    if (a.path) {
-      a.path.t += (dt * 0.75) / a.path.long; const t = Math.min(1, a.path.t); a.mesh.position.lerpVectors(a.path.from, a.path.to, t); lift = Math.abs(Math.sin(clock * 9)) * 0.04;
-      if (t >= 1) { const { then } = a.path; a.path = null; then?.(); }
-    }
-    if (a.hop > 0) { lift += Math.sin(a.hop * Math.PI) * 0.16; a.hop = Math.max(0, a.hop - dt * 2.4); }
-    const base = a.path ? 0 : a.mesh.userData.y ?? a.home.y; a.mesh.position.y = (a.path ? a.home.y : base) + lift;
-    a.mesh.rotation.y = turn * (a.seated ? 0.7 : 0.92); // people turn a little towards you
+  const wrap = (a) => ((((a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+  function move(a, dt, turn, quick) {
+    const { d, body } = a; d.step(dt, calm); const g = body.group; const seat = !d.way.length && d.place.sit ? d.place.sit : 0; d.seat = seat; let lift = 0;
+    if (a.hop > 0) { lift = Math.sin(a.hop * Math.PI) * 0.16; a.hop = Math.max(0, a.hop - dt * 2.4); }
+    g.position.set(d.pos.x, lift, d.pos.z); g.rotation.y = d.yaw; a.shadow.position.set(d.pos.x, 0.006, d.pos.z);
+    // like in a cartoon, a head never stays in pure profile: it turns a little towards you
+    const eye = Math.atan2(camera.position.x - d.pos.x, camera.position.z - d.pos.z); const off = wrap(eye - d.yaw); const look = Math.abs(off) < 0.5 ? off * 0.5 : clamp(off, -1, 1) * 0.72 * (Math.abs(off) > 2.4 ? 0.3 : 1);
+    body.move(dt, clock + a.id.length * 1.7, { speed: d.speed, seat, busy: d.busy, turn: THREE.MathUtils.radToDeg(look), calm, quick });
   }
 
   function frame(dt, instant) {
-    if (!room) return; clock += dt; lamps.value = calm ? 0.5 : 0.5 + 0.3 * Math.sin(clock * 5.3) * Math.sin(clock * 2.1);
-    const turn = aim(dt, instant); actors.forEach((a) => act(a, dt, turn));
-    const f = focus && people[focus]; const near = f && seen(f.mesh.position); // nobody stands in the way of the person you talk to
-    actors.forEach((a) => { const p = f && a !== f ? seen(a.mesh.position) : null; a.mesh.visible = !p || (!a.half && (p.depth > near.depth - 0.1 || Math.abs(p.x - near.x) > ((a.wide + f.wide) * EYE.f * size) / p.depth / 1.6)); });
+    if (!room) return; clock += dt; living.clock = clock; lamps.value = calm ? 0.5 : 0.5 + 0.3 * Math.sin(clock * 5.3) * Math.sin(clock * 2.1);
+    aim(dt, instant); actors.forEach((a) => move(a, dt, 0, false));
+    if (clock > boardAt) turnBoard(false); actors.forEach((a) => a.screen?.tick(dt, clock)); room.userData.board?.tick(dt, clock); for (const s of Object.values(room.userData.screens)) if (!actors.some((a) => a.screen?.map === s.map)) { s.show(null); s.tick(dt, clock); }
+    const f = focus && people[focus]; const near = f && seen(f.d.pos); // nobody stands in the way of the person you talk to
+    actors.forEach((a) => { const p = f && a !== f ? seen(a.d.pos) : null; const show = !p || p.depth > near.depth - 0.1 || Math.abs(p.x - near.x) > (0.9 * EYE.f * size) / p.depth / 1.6; a.body.group.visible = show; a.shadow.visible = show && !a.d.seat; });
     const p = dust.geometry.attributes.position; if (!calm) { for (let i = 0; i < p.count; i++) p.setY(i, (p.getY(i) + dt * 0.05) % 3.2); p.needsUpdate = true; }
     renderer.setClearColor(back, 1); renderer.render(world, camera);
   }
   const back = new THREE.Color().setStyle('#3b2f27', THREE.LinearSRGBColorSpace);
 
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(); const ray = new THREE.Raycaster(); const tall = (a) => a.high + (a.d.seat ? a.d.seat + 0.045 - 0.34 : 0);
   const seen = (p, y = 0) => { v.copy(p); v.y += y; v.applyMatrix4(camera.matrixWorldInverse); const depth = -v.z; v.applyMatrix4(camera.projectionMatrix); return { x: ((v.x + 1) / 2) * cw, y: ((1 - v.y) / 2) * ch, depth }; };
   return {
-    open, resize, frame,
+    open, resize, frame, act,
     ids: () => actors.map((a) => a.id), artOf: (id) => people[id]?.art,
-    head(id) { const a = people[id]; if (!a || !a.mesh.visible) return null; const p = seen(a.mesh.position, a.high * 1.03); return p.depth > 0.3 ? p : null; },
+    head(id) { const a = people[id]; if (!a || !a.body.group.visible) return null; const p = seen(a.body.group.position, tall(a) + 0.03); return p.depth > 0.3 ? p : null; },
     pick(x, y) {
       let best = null;
-      for (const a of actors) { const t = seen(a.mesh.position, a.high); const f = seen(a.mesh.position); const half = ((f.y - t.y) * a.wide) / a.high / 2; if (a.mesh.visible && f.depth > 0.3 && y > t.y && y < f.y && Math.abs(x - f.x) < half * 0.85 && (!best || f.depth < best.depth)) best = { id: a.id, depth: f.depth }; }
-      return best?.id || null;
+      for (const a of actors) { const t = seen(a.body.group.position, tall(a)); const f = seen(a.body.group.position); const half = ((f.y - t.y) * 0.5) / tall(a) / 2; if (a.body.group.visible && f.depth > 0.3 && y > t.y && y < f.y && Math.abs(x - f.x) < half && (!best || f.depth < best.depth)) best = { id: a.id, depth: f.depth }; }
+      if (best) return best.id;
+      const b = room?.userData.boardGlass; if (b && boardId) { v.set((x / cw) * 2 - 1, 1 - (y / ch) * 2, 0.5).applyMatrix4(camera.projectionMatrixInverse).applyMatrix4(camera.matrixWorld); ray.set(camera.position, v.sub(camera.position).normalize()); if (ray.intersectObject(b).length) return `screen:${boardId}`; }
+      return null;
     },
-    ring(id) { actors.forEach((a) => { a.mesh.material.uniforms.ring.value = a.id === id ? 1 : 0; }); },
-    focus(id, space) { focus = id; pad = space || {}; if (id && people[id]) people[id].hop = 1; },
-    hop(id) { if (people[id]) people[id].hop = 1; }, mood(id, mood) { if (people[id]) people[id].mood = mood; },
-    walk(id, dx) {
-      const a = people[id]; if (!a || a.seated || a.path || calm) return false;
-      const to = a.home.clone().add(new THREE.Vector3(dx / 110, 0, Math.abs(dx) / 260)); const long = a.home.distanceTo(to);
-      a.path = { from: a.home.clone(), to, t: 0, long, then: () => { a.mesh.userData.y = a.home.y; setTimeout(() => { a.path = { from: to.clone(), to: a.home.clone(), t: 0, long }; }, 1100); } }; return true;
-    },
+    ring(id) { actors.forEach((a) => a.body.ring(a.id === id)); },
+    focus(id, space) { focus = id; pad = space || {}; if (id && people[id]) people[id].hop = 1; turnBoard(true); },
+    hop(id) { if (people[id]) people[id].hop = 1; }, mood() {}, walk() { return false; },
+    /** Someone walks over to a teammate. carry: what they bring. */
+    visit(from, to, carry) { const a = people[from]; const b = people[to]; if (a && b) a.d.visitTo(b.d, carry); },
+    cheer() { actors.forEach((a) => { a.d.want = 'cheer'; a.d.until = clock + Math.random() * 0.8; }); },
     look(x, y) { lean.tx = clamp(x, -1, 1); lean.ty = clamp(y, -1, 1); },
     drag(dx, dy) { goal.turn = clamp(goal.turn - dx * 0.16, -58, 58); goal.high = clamp(goal.high + dy * 0.012, 1.1, 5.4); },
     turn(d) { goal.turn = clamp(goal.turn + d, -58, 58); },
     zoom(by) { goal.far = clamp(goal.far * by, 3, 9.6); },
     rest() { Object.assign(goal, REST); },
-    light: setLight,
+    light: setLight, debug: () => ({ living, people }),
   };
 }
