@@ -690,9 +690,9 @@ GET https://YOUR-DOMAIN/sse?token=YOUR_SECRET`,
 async function openDownloadModal() {
   els.downloadModal.classList.remove('hidden');
   try {
-    const res = await fetch('./downloads/company-swarm-plugin-v2.0.0.zip', { method: 'HEAD' });
+    const res = await fetch('./downloads/company-swarm-plugin-v3.0.0.zip', { method: 'HEAD' });
     if (res.ok && res.headers.get('content-type')?.includes('zip')) {
-      els.dlFullLink.href = './downloads/company-swarm-plugin-v2.0.0.zip';
+      els.dlFullLink.href = './downloads/company-swarm-plugin-v3.0.0.zip';
       els.dlFullLink.removeAttribute('target');
       els.dlFullLink.setAttribute('download', '');
     }

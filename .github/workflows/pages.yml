@@ -1,4 +1,4 @@
-name: Deploy Studio Ghibli 3D Campus to GitHub Pages
+name: Deploy the front page and the practice village
 
 on:
   push:
@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Setup Pages
         uses: actions/configure-pages@v5
-      - name: Upload static campus bundle
+      - name: Upload the website
         uses: actions/upload-pages-artifact@v3
         with:
           path: public

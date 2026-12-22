@@ -1,17 +1,17 @@
 {
   "name": "company-swarm-plugin",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "Cross-platform AI Company 3D Swarm Campus & /company Skill (Antigravity, Claude Code/Desktop, Cursor, Windsurf, Codex/ChatGPT) with 4 default departments, Smart Grill-Me Staffer, and 12-tool stdio + Remote HTTP/SSE MCP.",
+  "description": "Company village: write your idea and a small 3D village of AI workers builds it inside Claude Code, on your own Claude plan. No API key.",
   "license": "MIT",
   "engines": {
     "node": ">=20.0.0"
   },
   "scripts": {
     "start": "node server/office-server.mjs",
-    "mcp": "node mcp/company-mcp.mjs",
-    "test": "node --test tests/plugin.test.mjs",
+    "mcp": "node mcp/village-mcp.mjs",
+    "test": "node --test tests/plugin.test.mjs tests/village.test.mjs",
     "package": "node scripts/package-release.mjs",
     "pipeline:images": "python3 scripts/ubuntu_character_pipeline/process_nanobanana_sheets.py",
     "pipeline:blender": "blender -b -P scripts/ubuntu_character_pipeline/blender_build_characters.py",

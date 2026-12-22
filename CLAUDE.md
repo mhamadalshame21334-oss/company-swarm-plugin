@@ -1,7 +1,9 @@
-# Company 3D Swarm Campus — Claude Code & Claude Desktop Guide
+# Company village: notes for working on this repository
 
-When the user invokes **`/company`** or asks to build a project with a full multi-department AI company:
-1. Follow `skills/company/SKILL.md` and `skills/company/references/roles.md`.
-2. **Phase 0 (Smart Grill-Me)**: Always interview the user first (project type, deliverables, scope/budget, leadership mode), call `company_recommend_staffing`, present an editable staffing plan across the 4 default departments (**Software Dev HQ** with shared PM & PO, **UI/UX Design Studio**, **Game Dev Studio**, **Video Dev Studio**), and apply it via `company_apply_staffing` after confirmation.
-3. Dispatch only approved agents using Claude Code subagents/Task tool with **strictly disjoint file ownership**.
-4. Mirror progress on the 3D campus via the 12-tool `company-office` MCP server (`stdio` or Remote Cloud `/mcp` / `/sse`), answer queued 1-on-1 desk messages, and run QA verification before finishing.
+- The product is the Claude Code plugin `company` in the marketplace `company-village`. People start it with `/company:company`, which follows `skills/company/SKILL.md`.
+- The people who use it may know nothing about code. Everything they read is short, in simple words, and in both English and Arabic (`public/village/words.js`, `public/site/site.js`, `README.md`). Change both languages together, and check the right to left layout.
+- No API keys, no sign in, no stored credentials. All AI work happens in the user's own Claude Code session on their own plan.
+- The village shows only what really happened. Never add made up numbers. Practice data lives only in `public/village/demo.js`.
+- State is kept per project in `.company/`. The server in `server/village` answers only the user's own computer.
+- `server/office-server.mjs`, `mcp/company-mcp.mjs`, `platforms/` and `public/campus.html` are the older office for other apps. `AGENTS.md` describes them.
+- Run `npm test` before you finish.

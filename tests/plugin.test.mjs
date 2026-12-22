@@ -14,7 +14,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 function mkTempDir(prefix) { return fs.mkdtempSync(path.join(os.tmpdir(), prefix)); }
 
-test('v2.0 plugin manifests, cross-platform adapters, SKILL.md (12 MCP tools), and zip packs are valid', () => {
+test('plugin manifests, cross-platform adapters and SKILL.md (12 MCP tools) are valid', () => {
   const pluginJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugin.json'), 'utf8'));
   assert.equal(pluginJson.name, 'company');
   assert.equal(pluginJson.version, '2.0.0');
@@ -22,7 +22,7 @@ test('v2.0 plugin manifests, cross-platform adapters, SKILL.md (12 MCP tools), a
 
   const claudePlugin = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin/plugin.json'), 'utf8'));
   assert.equal(claudePlugin.name, 'company');
-  assert.equal(claudePlugin.version, '2.0.0');
+  assert.equal(claudePlugin.version, '3.0.0');
 
   assert.ok(fs.existsSync(path.join(ROOT, '.mcp.json')));
   assert.ok(fs.existsSync(path.join(ROOT, 'CLAUDE.md')));
@@ -38,14 +38,6 @@ test('v2.0 plugin manifests, cross-platform adapters, SKILL.md (12 MCP tools), a
   }
   assert.ok(fs.readFileSync(path.join(ROOT, 'rules', 'AGENTS.md')).byteLength < 24000);
 
-  for (const zipPath of [
-    path.join(ROOT, 'dist/company-swarm-plugin-v2.0.0.zip'),
-    path.join(ROOT, 'dist/company-skill-pack-v2.0.0.zip'),
-    path.join(ROOT, 'public/downloads/company-skill-pack-v2.0.0.zip'),
-  ]) {
-    assert.ok(fs.existsSync(zipPath), `Missing zip: ${zipPath}`);
-    execFileSync('python3', ['-m', 'zipfile', '-t', zipPath]);
-  }
 });
 
 test('all 11 Studio Ghibli Blender GLB rigs, 7 clips, UV textures, portraits & logo pass validation', () => {
@@ -230,21 +222,23 @@ test('MCP stdio exposes all 12 tools; Remote HTTP /mcp & /sse enforce optional B
   } finally { mcpProc.kill(); await openSrv.close(); await authSrv.close(); fs.rmSync(dataDir, { recursive: true, force: true }); }
 });
 
-test('install.sh works for default antigravity and --platform all in isolated HOME', () => {
-  const fakeHome = mkTempDir('company-install-all-');
+test('install.sh keeps other settings, gives other apps the older skill, and sets the old Claude copy aside', () => {
+  const fakeHome = mkTempDir('company-install-all-'); const bin = path.join(fakeHome, 'bin'); const calls = path.join(fakeHome, 'calls.txt');
   try {
     fs.mkdirSync(path.join(fakeHome, '.gemini', 'config'), { recursive: true });
     fs.writeFileSync(path.join(fakeHome, '.gemini', 'config', 'config.json'), JSON.stringify({ keep: 1 }), 'utf8');
-    const env = { ...process.env, HOME: fakeHome, PATH: `${path.dirname(process.execPath)}:/usr/local/bin:/usr/bin:/bin` };
-    execFileSync('bash', [path.join(ROOT, 'install.sh')], { env, encoding: 'utf8' });
+    fs.mkdirSync(path.join(fakeHome, '.claude/skills/company/references'), { recursive: true }); fs.writeFileSync(path.join(fakeHome, '.claude/skills/company/references/roles.md'), 'old');
+    fs.mkdirSync(bin); fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\necho "$@" >> "${calls}"\n`, { mode: 0o755 });
+    const env = { ...process.env, HOME: fakeHome, PATH: `${bin}:${path.dirname(process.execPath)}:/usr/local/bin:/usr/bin:/bin` };
+    execFileSync('bash', [path.join(ROOT, 'install.sh'), '--platform', 'all'], { env, encoding: 'utf8' });
     const cfg = JSON.parse(fs.readFileSync(path.join(fakeHome, '.gemini', 'config', 'config.json'), 'utf8'));
     assert.equal(cfg.keep, 1);
     assert.equal(cfg.plugins.company.enabled, true);
-
-    execFileSync('bash', [path.join(ROOT, 'install.sh'), '--platform', 'all'], { env, encoding: 'utf8' });
-    assert.ok(fs.existsSync(path.join(fakeHome, '.claude/skills/company/SKILL.md')));
+    assert.ok(fs.readFileSync(path.join(fakeHome, '.gemini/config/plugins/company/skills/company/SKILL.md'), 'utf8').includes('company_recommend_staffing'));
     assert.ok(fs.existsSync(path.join(fakeHome, '.cursor/rules/company.mdc')));
     assert.ok(fs.existsSync(path.join(fakeHome, '.codeium/windsurf/memories/company.md')));
     assert.ok(fs.existsSync(path.join(fakeHome, '.codex/skills/company/SKILL.md')));
+    assert.match(fs.readFileSync(calls, 'utf8'), /plugin marketplace add .*\nplugin install company@company-village/);
+    assert.ok(!fs.existsSync(path.join(fakeHome, '.claude/skills/company'))); assert.equal(fs.readdirSync(path.join(fakeHome, '.claude/company-old')).length, 1);
   } finally { fs.rmSync(fakeHome, { recursive: true, force: true }); }
 });

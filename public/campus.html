@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Company Studio Campus — Ghibli 3D Multi-Agent Village</title>
+  <meta name="description" content="Studio Ghibli cel-shaded 3D multi-company campus for Antigravity /company swarms with hire/fire agents, third-party partner buildings, live usage tracking, and 1-on-1 desk chat." />
+  <link rel="icon" type="image/png" href="./assets/logo.png" />
+  <link rel="preload" as="image" href="./assets/portraits/agency-creative.png" />
+  <link rel="preload" as="image" href="./assets/portraits/specialist.png" />
+  <link rel="preload" as="image" href="./assets/portraits/overflow-dev.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js",
+        "three/addons/": "./vendor/"
+      }
+    }
+  </script>
+</head>
+<body data-lighting="day">
+  <div id="canvas-container" aria-label="Interactive Studio Ghibli 3D multi-company campus"></div>
+  <div id="nameplate-layer" aria-hidden="true"></div>
+
+  <!-- Single-Row Parchment Top Command Bar -->
+  <header id="hud-top" class="hud-surface">
+    <div class="brand-cluster">
+      <img src="./assets/logo.png" alt="Village Logo" class="brand-logo" />
+      <div class="brand-text">
+        <div class="brand-row">
+          <h1 id="project-name">Studio Campus</h1>
+          <span id="mode-pill" class="mode-pill demo">DEMO</span>
+        </div>
+        <div id="project-phase" class="phase-line">Wave 2: Cross-Building Collaboration</div>
+      </div>
+    </div>
+
+    <nav id="building-pills" class="room-pills" aria-label="Company buildings on campus"></nav>
+
+    <div class="action-group">
+      <button id="btn-usage" class="usage-pill" title="Open Usage & Cost Ledger">
+        <span>⚡</span>
+        <span id="stat-tokens">0k</span>
+        <span class="sep">·</span>
+        <span id="stat-cost">$0.00</span>
+      </button>
+      <select id="lighting-select" aria-label="Lighting mood">
+        <option value="day">☀ Morning</option>
+        <option value="golden">🌇 Golden</option>
+        <option value="night">🌙 Lantern</option>
+      </select>
+      <button id="btn-audio" class="icon-btn" title="Toggle office audio FX" aria-pressed="false">🔇</button>
+      <button id="btn-pixel" class="hud-btn secondary" title="Toggle crisp 16-Bit Pixel-Art viewport">🕹 16-Bit</button>
+      <button id="btn-plan" class="hud-btn secondary" title="War Room Kanban Whiteboard">📋 Plan</button>
+      <button id="btn-staffer" class="hud-btn primary" title="Smart Grill-Me Staffing Advisor">🧠 Staff</button>
+      <button id="btn-team" class="hud-btn secondary" title="Manage Team, Bulk Fire & Departments">👥 Team</button>
+      <button id="btn-hire" class="hud-btn sage" title="Deploy / Hire a new agent">+ Hire</button>
+      <button id="btn-building" class="hud-btn secondary" title="Add a new company building">+ Bldg</button>
+      <button id="btn-download" class="hud-btn secondary" title="Download Plugin & Connect AI Platforms">⬇ Plugin</button>
+      <button id="btn-sprint" class="hud-btn primary" title="Run animated campus sprint">▶ Sprint</button>
+    </div>
+  </header>
+
+  <!-- Left Collapsible Multi-Company Roster -->
+  <aside id="roster-panel" class="hud-surface">
+    <div class="panel-header">
+      <span>CAMPUS ROSTER (<span id="roster-count">0</span>)</span>
+      <button id="btn-toggle-roster" class="tiny-btn" title="Collapse roster">⟨</button>
+    </div>
+    <div id="roster-filter-bar" class="roster-filter-bar"></div>
+    <div id="roster-list" class="roster-scroll"></div>
+  </aside>
+  <button id="roster-reopen" class="hud-surface reopen-btn hidden">👥 Roster</button>
+
+  <!-- Bottom Live /swarm Ticker -->
+  <footer id="board-ticker" class="hud-surface">
+    <div class="ticker-head">
+      <span class="ticker-tag">/swarm</span>
+      <span id="ticker-latest" class="ticker-text">Connecting to campus…</span>
+    </div>
+    <div class="ticker-actions">
+      <span id="stat-metrics" class="ticker-stats"></span>
+      <span id="ws-indicator" class="ws-dot" title="WebSocket live stream"></span>
+      <button id="btn-board-expand" class="tiny-btn">Feed ▴</button>
+    </div>
+    <div id="board-drawer" class="board-drawer hidden"></div>
+  </footer>
+
+  <!-- Right Slide-In Agent Workstation, Usage & 1-on-1 Chat Drawer -->
+  <aside id="agent-drawer" class="hud-surface closed" aria-label="Agent workstation">
+    <div class="drawer-head">
+      <img id="drawer-portrait" src="./assets/portraits/pm.png" alt="Portrait" class="drawer-portrait" />
+      <div class="drawer-id">
+        <div class="drawer-name-row">
+          <h2 id="drawer-name">Elena</h2>
+          <span id="drawer-status-badge" class="status-badge working">working</span>
+        </div>
+        <div id="drawer-role" class="drawer-role">Product Manager</div>
+        <div class="drawer-meta-row">
+          <span id="drawer-company" class="meta-chip company-chip">Main Product HQ</span>
+          <span id="drawer-model" class="meta-chip">Gemini 4 Neon</span>
+        </div>
+      </div>
+      <div class="drawer-head-actions">
+        <button id="btn-fire-agent" class="fire-btn" title="Fire / Dismiss this agent">🔥 Fire</button>
+        <button id="btn-close-drawer" class="icon-btn" title="Close">✕</button>
+      </div>
+    </div>
+
+    <!-- Live Per-Agent Usage Strip -->
+    <div id="drawer-usage-strip" class="agent-usage-strip">
+      <div><span class="u-lbl">Tokens</span><strong id="au-tokens">0</strong></div>
+      <div><span class="u-lbl">Est. Cost</span><strong id="au-cost">$0.00</strong></div>
+      <div><span class="u-lbl">Tools</span><strong id="au-tools">0</strong></div>
+      <div><span class="u-lbl">0-Tok Idle</span><strong id="au-idle">0s</strong></div>
+    </div>
+
+    <div id="drawer-speech" class="speech-bubble">“Hello!”</div>
+
+    <div class="drawer-tabs" role="tablist">
+      <button class="tab-btn active" data-tab="screen">Live Screen</button>
+      <button class="tab-btn" data-tab="chat">1-on-1 Chat</button>
+      <button class="tab-btn" data-tab="tasks">Tasks &amp; Move</button>
+    </div>
+
+    <section id="tab-screen" class="tab-pane active">
+      <div class="screen-chrome">
+        <div class="screen-dots"><span></span><span></span><span></span></div>
+        <span id="screen-title" class="screen-filename">studio.md</span>
+        <span id="screen-type-badge" class="type-badge">PRD</span>
+      </div>
+      <pre id="screen-content" class="virtual-monitor"></pre>
+      <div class="screen-footer">
+        <span id="screen-file-label" class="muted mono"></span>
+        <button id="btn-copy-mention" class="tiny-btn">Copy @mention</button>
+      </div>
+    </section>
+
+    <section id="tab-chat" class="tab-pane">
+      <div class="quick-prompts">
+        <button class="chip" data-q="What are you working on right now?">Status?</button>
+        <button class="chip" data-q="Show me your token usage and cost">Usage?</button>
+        <button class="chip" data-q="Do you have any blockers?">Blockers?</button>
+        <button class="chip" data-q="Show me your latest screen diff">Diff</button>
+      </div>
+      <div id="chat-messages" class="chat-scroll"></div>
+      <form id="chat-form" class="chat-composer">
+        <label class="directive-toggle">
+          <input type="checkbox" id="chk-directive" />
+          <span>Queue as Live Swarm Task (routes to real agent inbox)</span>
+        </label>
+        <div class="composer-row">
+          <input id="chat-input" type="text" placeholder="Talk 1-on-1 with this agent…" autocomplete="off" />
+          <button type="submit" class="hud-btn primary">Send</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="tab-tasks" class="tab-pane">
+      <div class="section-label">CAMPUS MOVEMENT</div>
+      <div class="control-grid">
+        <button class="ctrl-btn" data-agent-action="war_room">🧑‍💼 War Room</button>
+        <button class="ctrl-btn" data-agent-action="desk">💻 Back to Desk</button>
+        <button class="ctrl-btn" data-agent-action="lounge">🍵 Tea Lounge</button>
+        <button class="ctrl-btn" data-agent-action="handoff">🚶 Visit Partner</button>
+      </div>
+      <div class="section-label">ASSIGNED STORIES</div>
+      <div id="drawer-stories" class="story-list"></div>
+      <div class="section-label">ACTIVITY LOG</div>
+      <div id="drawer-events" class="event-timeline"></div>
+    </section>
+  </aside>
+
+  <!-- Modal 1: War Room Kanban Whiteboard -->
+  <div id="plan-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card hud-surface">
+      <div class="modal-head">
+        <div>
+          <h2>War Room — Campus Sprint Whiteboard</h2>
+          <p id="plan-modal-mission" class="muted"></p>
+        </div>
+        <button class="icon-btn" data-close-modal="plan-modal">✕</button>
+      </div>
+      <div id="kanban-grid" class="kanban-grid"></div>
+    </div>
+  </div>
+
+  <!-- Modal 2: + Hire / Deploy New Agent -->
+  <div id="hire-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm hud-surface">
+      <div class="modal-head">
+        <div>
+          <h2>Deploy New Agent</h2>
+          <p class="muted">Hire a specialist directly onto a free desk inside any campus building.</p>
+        </div>
+        <button class="icon-btn" data-close-modal="hire-modal">✕</button>
+      </div>
+      <form id="hire-form" class="modal-form">
+        <label>Agent Name
+          <input id="hire-name" type="text" placeholder="e.g. Totoro, Rin, Alex" required maxlength="28" />
+        </label>
+        <div class="form-row">
+          <label>Target Company Building
+            <select id="hire-company"></select>
+          </label>
+          <label>Role Template
+            <select id="hire-preset"></select>
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Custom Job Title
+            <input id="hire-title" type="text" placeholder="e.g. Senior Motion Designer" maxlength="44" />
+          </label>
+          <label>Model Tier
+            <select id="hire-model">
+              <option value="Gemini 4 Neon">Gemini 4 Neon</option>
+              <option value="Gemini 4 Carbon">Gemini 4 Carbon</option>
+              <option value="Gemini 4 Hydrogen" selected>Gemini 4 Hydrogen</option>
+              <option value="Gemini 4 Helium">Gemini 4 Helium</option>
+            </select>
+          </label>
+        </div>
+        <label>Initial Brief / Focus
+          <textarea id="hire-brief" rows="2" placeholder="What should this agent work on first?"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="hud-btn secondary" data-close-modal="hire-modal">Cancel</button>
+          <button type="submit" class="hud-btn sage">✨ Deploy Agent</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 3: + Add New Company Building -->
+  <div id="building-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm hud-surface">
+      <div class="modal-head">
+        <div>
+          <h2>Build New Company on Campus</h2>
+          <p class="muted">Add a third-party agency or custom department building right along the cobblestone plaza.</p>
+        </div>
+        <button class="icon-btn" data-close-modal="building-modal">✕</button>
+      </div>
+      <form id="building-form" class="modal-form">
+        <label>Company Purpose Template
+          <select id="bldg-template"></select>
+        </label>
+        <img id="bldg-preview" class="bldg-preview-img" src="./assets/reference/02_seaside_bakery_cafe.jpg" alt="Architectural reference preview" />
+        <label>Building / Company Name
+          <input id="bldg-name" type="text" placeholder="e.g. Aegis Security Audit Firm" required maxlength="48" />
+        </label>
+        <label>Purpose / Specialty
+          <input id="bldg-purpose" type="text" placeholder="e.g. Independent security reviews & penetration testing" maxlength="140" />
+        </label>
+        <div class="form-row">
+          <label>Roof &amp; Accent Color
+            <input id="bldg-color" type="color" value="#4c845c" />
+          </label>
+          <label class="checkbox-row">
+            <input id="bldg-starter" type="checkbox" checked />
+            <span>Deploy starter team automatically</span>
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="hud-btn secondary" data-close-modal="building-modal">Cancel</button>
+          <button type="submit" class="hud-btn primary">🏗 Construct Building</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 4: Usage & Cost Ledger -->
+  <div id="usage-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card hud-surface">
+      <div class="modal-head">
+        <div>
+          <h2>Campus Usage &amp; Cost Ledger</h2>
+          <p class="muted">Real-time tokens, tool calls, zero-token idle savings, and estimated USD cost per company &amp; agent (including dismissed agents).</p>
+        </div>
+        <button class="icon-btn" data-close-modal="usage-modal">✕</button>
+      </div>
+      <div id="usage-kpis" class="usage-kpis"></div>
+      <div class="section-label">PER-COMPANY BREAKDOWN</div>
+      <div id="usage-companies" class="usage-company-bars"></div>
+      <div class="section-label">PER-AGENT USAGE</div>
+      <div class="table-wrap">
+        <table class="usage-table">
+          <thead>
+            <tr><th>Agent</th><th>Company</th><th>Model</th><th>In / Out</th><th>Cache</th><th>Total</th><th>Tools</th><th>0-Tok Idle</th><th>Est. Cost</th></tr>
+          </thead>
+          <tbody id="usage-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 5: Manage Team & Departments (Bulk Fire, Move, Close Dept) -->
+  <div id="team-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card hud-surface">
+      <div class="modal-head">
+        <div>
+          <h2>Manage Team &amp; Departments</h2>
+          <p class="muted">Fire agents individually or in bulk, move specialists between buildings, or close extra departments.</p>
+        </div>
+        <button class="icon-btn" data-close-modal="team-modal">✕</button>
+      </div>
+      <div id="team-dept-list" class="team-dept-list"></div>
+      <div class="team-footer-bar">
+        <span id="team-selected-count" class="muted">0 agent(s) selected</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" id="btn-bulk-fire" class="fire-btn danger" disabled>🔥 Fire Selected (0)</button>
+          <button type="button" class="hud-btn secondary" data-close-modal="team-modal">Done</button>
+        </div>
+      </div>
+      <details class="archived-details">
+        <summary>Archived / Fired Agents Usage (<span id="archived-count">0</span>)</summary>
+        <div id="team-archived-list" class="archived-list"></div>
+      </details>
+    </div>
+  </div>
+
+  <!-- Modal 6: Smart Staffer Grill-Me Wizard -->
+  <div id="staffer-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card hud-surface">
+      <div class="modal-head">
+        <div>
+          <h2>Smart Staffer — Project Grill-Me Wizard</h2>
+          <p class="muted">Answer a few quick questions to pick the right departments, shared PM/PO coverage &amp; specialists.</p>
+        </div>
+        <button class="icon-btn" data-close-modal="staffer-modal">✕</button>
+      </div>
+
+      <!-- Step 1: Interview -->
+      <form id="staffer-form" class="modal-form">
+        <label>What are we building?
+          <input id="stf-goal" type="text" placeholder="e.g. Cozy 3D indie game with launch trailer and web storefront" maxlength="200" />
+        </label>
+        <div>
+          <div class="section-label">PRIMARY PROJECT TYPE</div>
+          <div id="stf-types" class="staffer-pill-grid"></div>
+        </div>
+        <div>
+          <div class="section-label">DELIVERABLES NEEDED</div>
+          <div id="stf-delivs" class="staffer-check-grid"></div>
+        </div>
+        <div class="form-row">
+          <label>Scope &amp; Polish Tier
+            <select id="stf-scope">
+              <option value="mvp">Fast MVP</option>
+              <option value="production" selected>Production Release</option>
+              <option value="flagship">Full Studio Flagship</option>
+            </select>
+          </label>
+          <label>Token &amp; Model Budget
+            <select id="stf-budget">
+              <option value="lean">Lean Spend (Hydrogen / Helium)</option>
+              <option value="balanced" selected>Balanced Studio (Neon Leads)</option>
+              <option value="full">Full Powerhouse (Neon / Carbon)</option>
+            </select>
+          </label>
+        </div>
+        <label>Leadership Coverage
+          <select id="stf-leadership">
+            <option value="shared_hq" selected>Shared PM &amp; PO in Software HQ (Recommended)</option>
+            <option value="dept_leads">Extra Department Producers (Game &amp; Video)</option>
+            <option value="minimal">Minimal Leadership (Builders-First)</option>
+          </select>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="hud-btn secondary" data-close-modal="staffer-modal">Cancel</button>
+          <button type="submit" class="hud-btn primary">Generate Smart Staffing Plan →</button>
+        </div>
+      </form>
+
+      <!-- Step 2: Interactive Plan Review -->
+      <div id="staffer-review" class="modal-form hidden">
+        <div id="staffer-summary" class="staffer-summary-box"></div>
+        <div class="section-label">DEPARTMENTS (TOGGLE ON/OFF)</div>
+        <div id="staffer-depts" class="staffer-check-grid"></div>
+        <div class="section-label">AGENTS &amp; MODEL TIERS (CHECKBOX TO KEEP/DEPLOY)</div>
+        <div id="staffer-agents" class="staffer-review-list"></div>
+        <div class="section-label">TAILORED KANBAN STORIES PREVIEW</div>
+        <div id="staffer-stories" class="story-list"></div>
+        <div class="modal-actions">
+          <button type="button" id="btn-staffer-back" class="hud-btn secondary">← Back</button>
+          <button type="button" id="btn-staffer-apply" class="hud-btn sage">✨ Apply Staffing Plan to Campus</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 7: Download Plugin & Connect AI Platforms -->
+  <div id="download-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card hud-surface">
+      <div class="modal-head">
+        <div>
+          <h2>Download Plugin &amp; Connect AI Platforms</h2>
+          <p class="muted">Use this skill &amp; 3D company campus in Antigravity, Claude, Cursor, Windsurf, Codex/ChatGPT, or via Remote Cloud MCP.</p>
+        </div>
+        <button class="icon-btn" data-close-modal="download-modal">✕</button>
+      </div>
+      <div class="dl-card-grid">
+        <div class="dl-card">
+          <h3>📦 Full Plugin + 3D Campus (v3.0.0)</h3>
+          <p>Complete runnable Node/WebGL campus, 11 Ghibli chibi GLBs, companions, 12-tool stdio &amp; HTTP/SSE MCP server, and multi-platform installers.</p>
+          <a id="dl-full-link" class="hud-btn sage dl-btn-link" href="https://github.com/mhamadalshame21334-oss/company-swarm-plugin/archive/refs/heads/main.zip" target="_blank" rel="noopener">⬇ Download Full Plugin (.zip)</a>
+        </div>
+        <div class="dl-card">
+          <h3>🧠 Universal Skill Pack Only (v3.0.0)</h3>
+          <p>Lightweight drop-in <code>SKILL.md</code>, <code>AGENTS.md</code>, <code>CLAUDE.md</code>, Cursor/Windsurf rules, and MCP setup guides for any AI platform.</p>
+          <a id="dl-skill-link" class="hud-btn primary dl-btn-link" href="./downloads/company-skill-pack-v3.0.0.zip" download>⬇ Download Skill Pack (.zip)</a>
+        </div>
+      </div>
+      <div class="section-label">PLATFORM SETUP SNIPPETS</div>
+      <div id="platform-tabs" class="plat-tabs">
+        <button type="button" class="plat-tab active" data-plat="antigravity">Antigravity</button>
+        <button type="button" class="plat-tab" data-plat="claude-code">Claude Code</button>
+        <button type="button" class="plat-tab" data-plat="claude-desktop">Claude Desktop</button>
+        <button type="button" class="plat-tab" data-plat="cursor">Cursor / Windsurf</button>
+        <button type="button" class="plat-tab" data-plat="codex">ChatGPT / Codex</button>
+        <button type="button" class="plat-tab" data-plat="remote-mcp">Remote Cloud MCP</button>
+      </div>
+      <div class="snippet-box">
+        <button type="button" id="btn-copy-snippet" class="tiny-btn copy-snippet-btn">Copy</button>
+        <code id="platform-snippet"></code>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay">
+    <img src="./assets/logo.png" alt="Loading" class="loading-logo" />
+    <div class="loading-title">Opening the Studio Village…</div>
+    <div class="loading-sub">Loading cel-shaded characters, cobblestone plaza &amp; partner studios</div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

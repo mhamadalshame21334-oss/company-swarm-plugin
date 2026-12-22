@@ -119,11 +119,17 @@ function paintTags() {
 }
 
 function placeTags() {
+  const signs = [];
   for (const n of tagNodes) {
     const p = scene.head(n.dataset.tag);
-    if (p) n.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
     n.hidden = !p;
+    if (p) signs.push({ n, x: p.x, y: p.y, w: n.offsetWidth, h: n.offsetHeight });
   }
+  // a sign that would cover another one moves up; the people in front keep their place
+  signs.sort((a, b) => b.y - a.y).forEach((s, i) => {
+    for (let k = 0; k < i; k++) { const o = signs[k]; if (Math.abs(s.x - o.x) < (s.w + o.w) / 2 && s.y > o.y - o.h && s.y - s.h < o.y) { s.y = o.y - o.h; k = -1; } }
+    s.n.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -100%)`;
+  });
 }
 function speak(id, text) {
   bubbles.set(id, text); scene?.hop(id); paintTags();
