@@ -2,7 +2,7 @@
 // Mirrors 6-plot 4-default-department campus (15 agents), Smart Staffer, Move, Bulk Fire, and Archived Usage.
 import { recommendStaffing } from './staffing-advisor.js';
 
-const STORAGE_KEY = 'company_campus_static_v4';
+const STORAGE_KEY = 'company_campus_static_v5';
 
 const MODEL_PRICING = {
   'Gemini 4 Neon': { input: 2.5, output: 10.0, cacheRead: 0.35 },
@@ -234,16 +234,16 @@ function buildDefaultState() {
     lighting: 'day',
     serverHealth: 'ok',
     maxWorkers: 20,
-    project: { name: 'Ghibli 4-Dept Campus', mission: 'Coordinate Software HQ (shared PM & PO), UI/UX Studio, Game Dev Studio, and Video Dev Studio.', phase: 'Interactive Web Sandbox (v2.0)' },
+    project: { name: 'Coffee shop launch', mission: 'Coordinate Software HQ (shared PM & PO), UI/UX Studio, Game Dev Studio, and Video Dev Studio.', phase: 'Interactive Web Sandbox (v2.0)' },
     plan: {
       columns: ['backlog', 'in_progress', 'qa', 'done'],
       stories: [
-        { id: 'S1', title: '6-plot campus with 4 active default departments', status: 'done', owner: 'frontend-dev', companyId: 'main-hq', acceptance: ['15 agents active', '2 open plots reserved'] },
-        { id: 'S2', title: 'Smart Grill-Me Staffer & editable plan checklist', status: 'in_progress', owner: 'pm', companyId: 'main-hq', acceptance: ['Auto-staffs campus live'] },
-        { id: 'S3', title: 'Inline Quick-Fire & Manage Team modal', status: 'in_progress', owner: 'frontend-dev', companyId: 'main-hq', acceptance: ['Fire on every roster row', 'Move & Close Dept'] },
-        { id: 'S4', title: 'UI/UX design system & motion tokens', status: 'in_progress', owner: 'designer', companyId: 'ui-ux-studio', acceptance: ['Ghibli parchment tokens'] },
-        { id: 'S5', title: 'Playable game loop & stylized 3D level', status: 'in_progress', owner: 'game-designer', companyId: 'game-dev-studio', acceptance: ['GDD + player controller'] },
-        { id: 'S6', title: 'Launch trailer script, VFX & audio mix', status: 'qa', owner: 'video-director', companyId: 'video-dev-studio', acceptance: ['45s storyboard & stems'] },
+        { id: 'S1', title: 'Agree on the coffee shop plan', status: 'done', owner: 'pm', companyId: 'main-hq', acceptance: ['The first version is clear', 'Everyone knows their job'] },
+        { id: 'S2', title: 'Choose colours, letters and logo', status: 'qa', owner: 'designer', companyId: 'ui-ux-studio', acceptance: ['Main screens are approved'] },
+        { id: 'S3', title: 'Build the menu and booking pages', status: 'in_progress', owner: 'frontend-dev', companyId: 'main-hq', acceptance: ['You can book a table', 'It works on a phone'] },
+        { id: 'S4', title: 'Make a small coffee game', status: 'in_progress', owner: 'gameplay-dev', companyId: 'game-dev-studio', acceptance: ['You can win and lose'] },
+        { id: 'S5', title: 'Film a 30 second opening video', status: 'backlog', owner: 'video-director', companyId: 'video-dev-studio', acceptance: ['The final video is saved'] },
+        { id: 'S6', title: 'Check everything before opening day', status: 'backlog', owner: 'qa-verifier', companyId: 'main-hq', acceptance: ['All tests pass'] },
       ],
     },
     companies,
@@ -499,24 +499,44 @@ export function createStaticCampusSim(onEvent) {
     emit('usage:update', { agentId, usage: a.usage, totals: computeStats() });
   }
 
+  const stopSprint = () => { if (sprintTimer) { clearInterval(sprintTimer); sprintTimer = null; } };
+
+  // One demo step: the first unfinished story moves one column to the right.
   function stepSprint() {
     const ids = Object.keys(state.agents);
     if (!ids.length) return;
-    const phases = [
-      { phase: 'Wave 1: War Room Kickoff', from: 'pm', to: 'designer', text: '@designer Sharing launch brief with UI/UX Design Studio!' },
-      { phase: 'Wave 2: Game & Code Build', from: 'game-designer', to: 'gameplay-dev', text: '@gameplay-dev Core loop tuned — ready for playtest!' },
-      { phase: 'Wave 3: Trailer & QA Cut', from: 'video-director', to: 'vfx-editor', text: '@vfx-editor Picture lock ready for final polish!' },
-      { phase: 'Wave 4: All 4 Studios Green', from: 'qa-verifier', to: 'pm', text: '@pm All 4 departments passed verification!' },
-    ];
-    const p = phases[sprintStep++ % phases.length];
-    state.project.phase = p.phase;
-    const actorId = state.agents[p.from] ? p.from : ids[sprintStep % ids.length];
-    const targetId = state.agents[p.to] ? p.to : ids[(sprintStep + 1) % ids.length];
-    addUsage(state.agents[actorId], 650, 220, 400, 1);
-    const bmsg = { id: uid(), from: actorId, text: p.text, ts: nowIso() };
+    const stories = state.plan?.stories || [];
+    const story = stories.find((s) => s.status !== 'done');
+    if (!story) {
+      state.project.phase = 'All stories done';
+      stopSprint();
+      emit('plan:update', { stories, project: state.project, finished: true });
+      return;
+    }
+    const person = (id, fallback) => (state.agents[id] ? id : ids[fallback % ids.length]);
+    const owner = person(story.owner, sprintStep);
+    const checker = person('qa-verifier', sprintStep + 1);
+    const lead = person('pm', sprintStep + 2);
+    sprintStep++;
+    const NEXT = { backlog: 'in_progress', in_progress: 'qa', qa: 'done' };
+    story.status = NEXT[story.status] || 'in_progress';
+    if (story.status === 'qa') {
+      const following = stories.find((s) => s.status === 'backlog');
+      if (following) following.status = 'in_progress';
+    }
+    const [from, to, verb] = { in_progress: [owner, lead, 'Started'], qa: [owner, checker, 'Ready to check'], done: [checker, lead, 'Checked and done'] }[story.status];
+    const worker = state.agents[from];
+    worker.status = 'working';
+    worker.currentActivity = story.title;
+    state.project.phase = `${verb}: ${story.title}`;
+    addUsage(worker, 650, 220, 400, 1);
+    const text = `${verb}: ${story.title}`;
+    const bmsg = { id: uid(), from, text, storyId: story.id, step: story.status, ts: nowIso() };
     state.boardMessages.unshift(bmsg);
-    emit('agent:handoff', { from: actorId, to: targetId, text: p.text });
-    emit('usage:update', { agentId: actorId, usage: state.agents[actorId].usage, totals: computeStats() });
+    emit('plan:update', { stories, project: state.project });
+    emit('agent:update', { agent: worker });
+    emit('agent:handoff', { from, to, text, storyId: story.id, step: story.status });
+    emit('usage:update', { agentId: from, usage: worker.usage, totals: computeStats() });
     emit('board:post', { message: bmsg });
   }
 
@@ -543,7 +563,7 @@ export function createStaticCampusSim(onEvent) {
       case 'demo':
         if (msg.action === 'start') { if (!sprintTimer) { stepSprint(); sprintTimer = setInterval(stepSprint, msg.intervalMs || 6500); } }
         else if (msg.action === 'reset') { if (sprintTimer) { clearInterval(sprintTimer); sprintTimer = null; } state = buildDefaultState(); emit('state:reset', { snapshot: getSnapshot() }); }
-        else { if (sprintTimer) { clearInterval(sprintTimer); sprintTimer = null; } }
+        else stopSprint();
         break;
       default: break;
     }

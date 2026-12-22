@@ -1,71 +1,144 @@
-// Every word on the screen, in both languages.
-export const WORDS = {
-  en: {
-    dir: 'ltr', other: 'العربية', loading: 'Opening the village…', failed: 'The 3D village could not open on this device. You can still try the steps.',
-    title: 'What do you want to build?', intro: 'Say it in your own words. A small AI team will plan it and build it with you.',
-    placeholder: 'A website for my coffee shop, with a menu and a booking page', next: 'Next', back: 'Back',
-    ideasLabel: 'Or start from one of these', ideas: ['A website for my coffee shop', 'A to-do app for my family', 'A small jumping game'],
-    needIdea: 'Write a few words first, or pick an idea below.',
-    question: (n, total) => `Question ${n} of ${total}`,
-    questions: [
-      { id: 'type', ask: 'What kind of thing is it?', options: [['web', 'A website', 'People open it in a browser'], ['app', 'An app', 'People sign in and use it often'], ['game', 'A game', 'Something to play'], ['video', 'A video', 'Something to watch']] },
-      { id: 'who', ask: 'Who is it for?', options: [['me', 'Just me', ''], ['customers', 'My customers', ''], ['everyone', 'Anyone on the internet', '']] },
-      { id: 'size', ask: 'How big should the first version be?', options: [['small', 'Small and quick', 'Only the most important part'], ['full', 'Complete', 'All the main parts, takes longer']] },
-    ],
-    planTitle: 'Here is the plan', planIntro: 'Nothing starts until you press Start.', team: 'Your team', steps: 'What they will do', openHouses: 'Buildings that open',
-    start: 'Start building', change: 'Change my answers',
-    working: 'Your team is working', workingHint: 'Tap a worker to see what they are doing.', done: 'Your first version is ready', doneHint: 'This is where you would open it and ask for changes.',
-    again: 'Try another idea', stop: 'Stop', close: 'Close', message: (n) => `Message to ${n}`, send: 'Send', sent: 'In this preview, messages are not sent yet.',
-    sample: 'Preview: this shows how it will work. No real AI is running yet.', finished: 'Finished', now: 'Now', later: 'Next', waiting: 'Waiting for their turn',
-    houses: { software: 'Software', design: 'Design', game: 'Games', video: 'Video' },
-    roles: { lead: 'Team lead', planner: 'Planner', front: 'Screens', back: 'Behind the scenes', test: 'Tester', design: 'Designer', play: 'Game maker', art: 'Artist', director: 'Director', editor: 'Editor', sound: 'Sound' },
-    names: { Elena: 'Elena', Marcus: 'Marcus', Leo: 'Leo', Devon: 'Devon', Nora: 'Nora', Sora: 'Sora', Sam: 'Sam', Maya: 'Maya' },
-    jobs: {
-      lead: 'Writing down what you asked for', planner: 'Deciding how the parts fit together', front: 'Making the pages you will see', back: 'Saving the information safely', test: 'Trying everything to find mistakes',
-      design: 'Choosing colours and drawing the look', play: 'Making it fun to play', art: 'Drawing the characters and places', director: 'Writing the story, scene by scene', editor: 'Putting the scenes together', sound: 'Adding music and voices',
-    },
+// Every word on the screen, in English and Arabic. Data that comes from the company (roles,
+// buildings, stories) is looked up here by id and falls back to its own English text.
+const en = {
+  dir: 'ltr', locale: 'en', other: 'العربية', opening: 'Opening the village…',
+  noScene: 'This device cannot show the moving scene, so you see the still picture. Everything else works.',
+  demo: 'Demo', demoHint: 'Practice data. No real AI is running and these numbers are not real.', live: 'Live',
+  done: (a, b) => `${a} of ${b} steps done`, light: 'Light', day: 'Day', golden: 'Sunset', night: 'Night', sound: 'Sound', on: 'On', off: 'Off', close: 'Close', back: 'Back', next: 'Next', cancel: 'Cancel',
+  dock: { village: 'Village', project: 'New project', plan: 'Plan', team: 'Team', hire: 'Hire', build: 'Buildings', cost: 'Costs', news: 'News', connect: 'Install' },
+  square: 'Village square', run: 'Play demo', pause: 'Pause demo', finished: 'All steps are done. Well played, team!',
+  // interview
+  ask: 'Question', of: 'of', choose: 'Choose the rest for me', needIdea: 'Write a few words about your idea first.',
+  q: {
+    goal: ['What do you want to build?', 'Say it in your own words. The team turns it into a plan.'],
+    projectType: ['What kind of project is it?', 'This decides which buildings open.'],
+    deliverables: ['What should you have at the end?', 'Pick as many as you like.'],
+    scope: ['How finished should it be?', 'You can always go further later.'],
+    budget: ['How much should the team spend?', 'Stronger AI does better work and costs more.'],
+    leadership: ['Who should lead the team?', 'Leaders plan and check. Builders make things.'],
   },
-  ar: {
-    dir: 'rtl', other: 'English', loading: 'نفتح القرية…', failed: 'تعذّر فتح القرية ثلاثية الأبعاد على هذا الجهاز. ما زال بإمكانك تجربة الخطوات.',
-    title: 'ماذا تريد أن تبني؟', intro: 'اكتب فكرتك بكلماتك. فريق صغير من الذكاء الاصطناعي سيخطط لها ويبنيها معك.',
-    placeholder: 'موقع لمقهاي، فيه قائمة المشروبات وصفحة للحجز', next: 'التالي', back: 'رجوع',
-    ideasLabel: 'أو ابدأ بواحدة من هذه', ideas: ['موقع لمقهاي', 'تطبيق مهام لعائلتي', 'لعبة قفز صغيرة'],
-    needIdea: 'اكتب بضع كلمات أولاً، أو اختر فكرة من الأسفل.',
-    question: (n, total) => `سؤال ${n} من ${total}`,
-    questions: [
-      { id: 'type', ask: 'ما نوع الشيء الذي تريده؟', options: [['web', 'موقع', 'يفتحه الناس في المتصفح'], ['app', 'تطبيق', 'يسجّل الناس الدخول ويستخدمونه كثيراً'], ['game', 'لعبة', 'شيء للّعب'], ['video', 'فيديو', 'شيء للمشاهدة']] },
-      { id: 'who', ask: 'لمن هو؟', options: [['me', 'لي فقط', ''], ['customers', 'لزبائني', ''], ['everyone', 'لأي شخص على الإنترنت', '']] },
-      { id: 'size', ask: 'كم تريد حجم النسخة الأولى؟', options: [['small', 'صغيرة وسريعة', 'أهم جزء فقط'], ['full', 'كاملة', 'كل الأجزاء الرئيسية، وتأخذ وقتاً أطول']] },
-    ],
-    planTitle: 'هذه هي الخطة', planIntro: 'لن يبدأ شيء قبل أن تضغط «ابدأ البناء».', team: 'فريقك', steps: 'ماذا سيفعلون', openHouses: 'المباني التي ستفتح',
-    start: 'ابدأ البناء', change: 'غيّر إجاباتي',
-    working: 'فريقك يعمل الآن', workingHint: 'اضغط على أي عامل لترى ماذا يفعل.', done: 'نسختك الأولى جاهزة', doneHint: 'من هنا ستفتحها وتطلب التعديلات.',
-    again: 'جرّب فكرة أخرى', stop: 'إيقاف', close: 'إغلاق', message: (n) => `رسالة إلى ${n}`, send: 'إرسال', sent: 'في هذه المعاينة، الرسائل لا تُرسل بعد.',
-    sample: 'معاينة: هذا يوضح كيف سيعمل. لا يوجد ذكاء اصطناعي يعمل الآن.', finished: 'انتهى', now: 'الآن', later: 'لاحقاً', waiting: 'ينتظر دوره',
-    houses: { software: 'البرمجة', design: 'التصميم', game: 'الألعاب', video: 'الفيديو' },
-    roles: { lead: 'قيادة الفريق', planner: 'التخطيط', front: 'الشاشات', back: 'ما خلف الشاشات', test: 'الاختبار', design: 'التصميم', play: 'صنع اللعبة', art: 'الرسم', director: 'الإخراج', editor: 'المونتاج', sound: 'الصوت' },
-    names: { Elena: 'إيلينا', Marcus: 'ماركوس', Leo: 'ليو', Devon: 'ديفون', Nora: 'نورا', Sora: 'سورا', Sam: 'سام', Maya: 'مايا' },
-    jobs: {
-      lead: 'كتابة ما طلبته بوضوح', planner: 'ترتيب الأجزاء معاً', front: 'صنع الصفحات التي ستراها', back: 'حفظ المعلومات بأمان', test: 'تجربة كل شيء لإيجاد الأخطاء',
-      design: 'اختيار الألوان ورسم الشكل', play: 'جعل اللعب ممتعاً', art: 'رسم الشخصيات والأماكن', director: 'كتابة القصة مشهداً بمشهد', editor: 'تركيب المشاهد معاً', sound: 'إضافة الموسيقى والأصوات',
-    },
+  placeholder: 'A website for my coffee shop, with a menu and a booking page',
+  ideas: ['A website for my coffee shop', 'A cozy jumping game with a trailer', 'A to-do app for my family'],
+  o: {
+    software: ['Website or app', 'Something people use'], game: ['Game', 'Something people play'], video: ['Video', 'Something people watch'], design: ['Design and brand', 'Logo, colours and screens'], full_launch: ['Everything together', 'All four teams on one launch'],
+    mvp: ['Quick first version', 'Only the most important parts'], production: ['Ready for real users', 'All main parts, fully checked'], flagship: ['Best we can make', 'The biggest team and the most polish'],
+    lean: ['Save money', 'Mostly quick, low cost AI'], balanced: ['Balanced', 'Strong leaders, quick builders'], full: ['Full power', 'The strongest AI for most people'],
+    shared_hq: ['Elena and Maya lead everyone', 'Best for most projects'], dept_leads: ['A leader in each building', 'For big projects'], minimal: ['Almost no leaders', 'Faster, with less checking'],
+    web_app: ['A working app', ''], backend_api: ['Accounts and data', ''], ui_design_system: ['A design kit', ''], playable_game: ['A playable game', ''], '3d_art_levels': ['3D art and levels', ''], promo_video: ['A promo video', ''], audio_post: ['Music and sound', ''], security_audit: ['A safety check', ''],
   },
+  review: 'Your plan', reviewHint: 'Change anything you like. Nothing starts until you press Start.', projectName: 'Project name', people: 'People', steps: 'Steps', step: 'Step', peopleN: (n) => `${n} ${n === 1 ? 'person' : 'people'}`, estimate: (c) => `Rough guess: $${c} for the first round`,
+  start: 'Start the project', started: 'The team is on it!', addStep: 'Add a step', newStep: 'New step', remove: 'Remove', always: 'Always open', tooMany: 'The village fits 20 people. Untick a few.',
+  // plan
+  planTitle: 'Plan board', col: { backlog: 'To do', in_progress: 'Working on it', qa: 'Being checked', done: 'Done' }, doneWhen: 'Done when', empty: 'Nothing here yet',
+  // team
+  teamTitle: 'Your team', teamHint: (n, m) => `${n} of ${m} places used`, letGoMany: (n) => `Let go ${n} selected`, select: 'Select',
+  status: { working: 'Working', war_room: 'In a meeting', waiting: 'On a break', idle: 'Free', blocked: 'Needs help', done: 'Finished' },
+  hireTitle: 'Hire someone', hireHint: 'Give them a job and a place to work.', name: 'Name', role: 'Job', where: 'Building', power: 'AI strength', brief: 'What should they do first?', briefEx: 'Write the menu page', looks: 'Choose how they look', hireNow: 'Hire', hired: (n) => `${n} joined the team`, needName: 'Give them a name first.',
+  tier: { quick: 'Quick', balanced: 'Balanced', strong: 'Strongest' }, tierHint: 'Quick is cheapest. Strongest is best for hard work.',
+  villager: 'Villager', villagerHint: 'Free to join your team', hireThem: 'Hire this villager',
+  // worker
+  tabs: { chat: 'Chat', work: 'Work', usage: 'Usage' }, screen: 'On their screen now', write: (n) => `Write to ${n}`, send: 'Send', asTask: 'Save as a task for later', queued: 'Saved as a task', quick: ['What are you doing?', 'Are you stuck?', 'Show me your screen'],
+  actions: { war_room: 'Call to a meeting', desk: 'Back to work', lounge: 'Take a break' }, moveTo: 'Move to another building', talkTo: 'Talk to a teammate', go: 'Go', letGo: 'Let them go', sure: 'Are you sure? Press again', left: (n) => `${n} left the team`, history: 'What they did',
+  reply: { doing: (a) => `Right now: ${a}`, fine: 'All good here, nothing is blocking me.', cost: (t, c) => `So far I used ${t} tokens, about $${c}.` , hello: (n, b) => `Hi, I'm ${n}. I work in ${b}. Ask me anything about my work.` },
+  // buildings
+  buildTitle: 'Buildings', openNow: 'Open now', canOpen: 'You can open', enter: 'Go inside', closeB: 'Close', openB: 'Open', noPlot: 'All 6 plots are used. Close a building first.', opened: (n) => `${n} is open`, closed: (n) => `${n} closed`,
+  // costs
+  costTitle: 'Costs', total: 'Spent', tokens: 'Tokens', tokensHint: 'A token is a small piece of text the AI reads or writes.', tools: 'Tool uses', byBuilding: 'By building', byPerson: 'By person', former: 'left',
+  newsTitle: 'News', newsEmpty: 'Press Play demo to see the team at work.', stepWord: { in_progress: 'Started', qa: 'Ready to check', done: 'Checked and done' }, ago: 'ago',
+  installTitle: 'Install in your project', installHint: 'You need Claude Code and Node.js on your computer. Paste this in your terminal, then type /company inside your project.', copy: 'Copy', copied: 'Copied', others: 'Other apps', soon: 'An easier install with one command comes with the final version.',
+  sprintIdle: 'Ready',
 };
-
-const T = {
-  lead: ['lead', 'Elena', 'pm'], planner: ['planner', 'Marcus', 'architect'], front: ['front', 'Leo', 'frontend-dev'], back: ['back', 'Devon', 'backend-dev'], test: ['test', 'Nora', 'qa-verifier'],
-  design: ['design', 'Sora', 'designer'], play: ['play', 'Leo', 'frontend-dev'], art: ['art', 'Sora', 'designer'], director: ['director', 'Maya', 'po'], editor: ['editor', 'Sam', 'worker'], sound: ['sound', 'Devon', 'backend-dev'],
+const ar = {
+  dir: 'rtl', locale: 'ar-u-nu-latn', other: 'English', opening: 'نفتح القرية…',
+  noScene: 'هذا الجهاز لا يعرض المشهد المتحرك، لذلك ترى الصورة الثابتة. كل شيء آخر يعمل.',
+  demo: 'تجربة', demoHint: 'بيانات للتجربة. لا يعمل ذكاء اصطناعي حقيقي الآن وهذه الأرقام ليست حقيقية.', live: 'مباشر',
+  done: (a, b) => `اكتمل ${a} من ${b} خطوات`, light: 'الإضاءة', day: 'نهار', golden: 'غروب', night: 'ليل', sound: 'الصوت', on: 'يعمل', off: 'متوقف', close: 'إغلاق', back: 'رجوع', next: 'التالي', cancel: 'إلغاء',
+  dock: { village: 'القرية', project: 'مشروع جديد', plan: 'الخطة', team: 'الفريق', hire: 'توظيف', build: 'المباني', cost: 'التكلفة', news: 'الأخبار', connect: 'التثبيت' },
+  square: 'ساحة القرية', run: 'شغّل التجربة', pause: 'أوقف التجربة', finished: 'اكتملت كل الخطوات. أحسنتم!',
+  ask: 'السؤال', of: 'من', choose: 'اختر الباقي عني', needIdea: 'اكتب بضع كلمات عن فكرتك أولاً.',
+  q: {
+    goal: ['ماذا تريد أن تبني؟', 'اكتبها بكلماتك، والفريق يحوّلها إلى خطة.'],
+    projectType: ['ما نوع المشروع؟', 'هذا يحدد المباني التي ستفتح.'],
+    deliverables: ['ماذا تريد أن تستلم في النهاية؟', 'اختر ما تشاء.'],
+    scope: ['إلى أي درجة يكون مكتملاً؟', 'يمكنك التوسع لاحقاً دائماً.'],
+    budget: ['كم ينفق الفريق؟', 'الذكاء الأقوى يعمل أفضل ويكلف أكثر.'],
+    leadership: ['من يقود الفريق؟', 'القادة يخططون ويراجعون، والبقية ينفذون.'],
+  },
+  placeholder: 'موقع لمقهاي فيه قائمة وصفحة حجز',
+  ideas: ['موقع لمقهاي', 'لعبة قفز لطيفة مع إعلان', 'تطبيق مهام لعائلتي'],
+  o: {
+    software: ['موقع أو تطبيق', 'شيء يستخدمه الناس'], game: ['لعبة', 'شيء يلعبه الناس'], video: ['فيديو', 'شيء يشاهده الناس'], design: ['تصميم وهوية', 'شعار وألوان وشاشات'], full_launch: ['كل شيء معاً', 'الفرق الأربعة في إطلاق واحد'],
+    mvp: ['نسخة أولى سريعة', 'الأجزاء الأهم فقط'], production: ['جاهز لمستخدمين حقيقيين', 'كل الأجزاء الرئيسية مع فحص كامل'], flagship: ['أفضل ما يمكن', 'أكبر فريق وأعلى إتقان'],
+    lean: ['توفير المال', 'أغلبه ذكاء سريع قليل التكلفة'], balanced: ['متوازن', 'قادة أقوياء ومنفذون سريعون'], full: ['القوة الكاملة', 'أقوى ذكاء لأغلب الفريق'],
+    shared_hq: ['إيلينا ومايا تقودان الجميع', 'الأفضل لأغلب المشاريع'], dept_leads: ['قائد في كل مبنى', 'للمشاريع الكبيرة'], minimal: ['شبه بلا قادة', 'أسرع مع مراجعة أقل'],
+    web_app: ['تطبيق يعمل', ''], backend_api: ['الحسابات والبيانات', ''], ui_design_system: ['مجموعة تصميم', ''], playable_game: ['لعبة قابلة للعب', ''], '3d_art_levels': ['رسوم ومراحل ثلاثية الأبعاد', ''], promo_video: ['فيديو ترويجي', ''], audio_post: ['موسيقى وصوت', ''], security_audit: ['فحص الأمان', ''],
+  },
+  review: 'خطتك', reviewHint: 'غيّر ما تشاء. لا يبدأ شيء قبل أن تضغط ابدأ.', projectName: 'اسم المشروع', people: 'الأشخاص', steps: 'الخطوات', step: 'خطوة', peopleN: (n) => (n === 1 ? 'شخص واحد' : n === 2 ? 'شخصان' : n <= 10 ? `${n} أشخاص` : `${n} شخصاً`), estimate: (c) => `تقدير تقريبي: ‎$${c} للجولة الأولى`,
+  start: 'ابدأ المشروع', started: 'بدأ الفريق العمل!', addStep: 'أضف خطوة', newStep: 'خطوة جديدة', remove: 'حذف', always: 'مفتوح دائماً', tooMany: 'القرية تتسع لـ 20 شخصاً. ألغِ اختيار بعضهم.',
+  planTitle: 'لوحة الخطة', col: { backlog: 'لم تبدأ', in_progress: 'قيد العمل', qa: 'قيد الفحص', done: 'اكتملت' }, doneWhen: 'تكتمل عندما', empty: 'لا شيء هنا بعد',
+  teamTitle: 'فريقك', teamHint: (n, m) => `${n} من ${m} مكاناً مستخدم`, letGoMany: (n) => `الاستغناء عن ${n}`, select: 'اختيار',
+  status: { working: 'يعمل', war_room: 'في اجتماع', waiting: 'في استراحة', idle: 'متفرغ', blocked: 'يحتاج مساعدة', done: 'انتهى' },
+  hireTitle: 'وظّف شخصاً', hireHint: 'أعطه عملاً ومكاناً.', name: 'الاسم', role: 'الوظيفة', where: 'المبنى', power: 'قوة الذكاء', brief: 'ماذا يفعل أولاً؟', briefEx: 'كتابة صفحة القائمة', looks: 'اختر شكله', hireNow: 'توظيف', hired: (n) => `انضم ${n} إلى الفريق`, needName: 'اكتب الاسم أولاً.',
+  tier: { quick: 'سريع', balanced: 'متوازن', strong: 'الأقوى' }, tierHint: 'السريع هو الأرخص، والأقوى للأعمال الصعبة.',
+  villager: 'من أهل القرية', villagerHint: 'متاح للانضمام إلى فريقك', hireThem: 'وظّف هذا الشخص',
+  tabs: { chat: 'محادثة', work: 'العمل', usage: 'الاستهلاك' }, screen: 'على الشاشة الآن', write: (n) => `اكتب إلى ${n}`, send: 'إرسال', asTask: 'احفظها كمهمة لاحقة', queued: 'حُفظت كمهمة', quick: ['ماذا تفعل الآن؟', 'هل تحتاج مساعدة؟', 'أرني شاشتك'],
+  actions: { war_room: 'دعوة إلى اجتماع', desk: 'العودة للعمل', lounge: 'استراحة' }, moveTo: 'نقل إلى مبنى آخر', talkTo: 'تحدث مع زميل', go: 'اذهب', letGo: 'الاستغناء عنه', sure: 'متأكد؟ اضغط مرة أخرى', left: (n) => `غادر ${n} الفريق`, history: 'ما تم إنجازه',
+  reply: { doing: (a) => `الآن: ${a}`, fine: 'كل شيء بخير، لا يوجد ما يوقفني.', cost: (t, c) => `استخدمت حتى الآن ${t} رمزاً، حوالي ‎$${c}.`, hello: (n, b) => `مرحباً، اسمي ${n} وأعمل في ${b}. اسألني عن عملي.` },
+  buildTitle: 'المباني', openNow: 'مفتوحة الآن', canOpen: 'يمكنك فتحها', enter: 'ادخل', closeB: 'إغلاق', openB: 'افتح', noPlot: 'كل الأماكن الستة مستخدمة. أغلق مبنى أولاً.', opened: (n) => `فُتح ${n}`, closed: (n) => `أُغلق ${n}`,
+  costTitle: 'التكلفة', total: 'المصروف', tokens: 'الرموز', tokensHint: 'الرمز جزء صغير من النص يقرؤه الذكاء أو يكتبه.', tools: 'استخدام الأدوات', byBuilding: 'حسب المبنى', byPerson: 'حسب الشخص', former: 'غادر',
+  newsTitle: 'الأخبار', newsEmpty: 'اضغط شغّل التجربة لترى الفريق يعمل.', stepWord: { in_progress: 'بدأ العمل على', qa: 'جاهز للفحص', done: 'تم الفحص والاكتمال' }, ago: '',
+  installTitle: 'ثبّته في مشروعك', installHint: 'تحتاج إلى Claude Code و Node.js على جهازك. الصق هذا في الطرفية، ثم اكتب ‎/company داخل مشروعك.', copy: 'نسخ', copied: 'تم النسخ', others: 'تطبيقات أخرى', soon: 'تثبيت أسهل بأمر واحد يأتي مع النسخة النهائية.',
+  sprintIdle: 'جاهز',
 };
-const team = (...ids) => ids.map((i) => ({ id: T[i][0], name: T[i][1], model: T[i][2] }));
+export const WORDS = { en, ar };
 
-// Which people and buildings each kind of project needs. A small first version uses fewer people.
-export function planFor({ type, size }) {
-  const small = size === 'small';
-  const all = {
-    web: { houses: ['software', 'design'], team: small ? team('lead', 'design', 'front', 'test') : team('lead', 'design', 'front', 'back', 'test') },
-    app: { houses: ['software', 'design'], team: small ? team('lead', 'front', 'back', 'test') : team('lead', 'design', 'front', 'back', 'test') },
-    game: { houses: ['game', 'design'], team: small ? team('lead', 'play', 'art', 'test') : team('lead', 'planner', 'play', 'art', 'test') },
-    video: { houses: ['video', 'design'], team: small ? team('director', 'design', 'editor') : team('lead', 'director', 'design', 'editor', 'sound') },
-  }[type];
-  return small && type === 'app' ? { ...all, houses: ['software'] } : all;
-}
+// Buildings by template: [English name, English purpose, Arabic name, Arabic purpose]
+export const BUILDINGS = {
+  product_hq: ['Main office', 'Plans the project and builds the software', 'المكتب الرئيسي', 'يخطط للمشروع ويبني البرنامج'],
+  ui_ux_agency: ['Design bakery', 'Bakes the look: colours, screens and brand', 'مخبز التصميم', 'يصنع الشكل: الألوان والشاشات والهوية'],
+  game_dev_studio: ['Game greenhouse', 'Grows games: rules, code and art', 'بيت الألعاب الزجاجي', 'ينمّي الألعاب: القواعد والبرمجة والرسم'],
+  video_dev_studio: ['Video station', 'Scripts, films, cuts and adds sound', 'محطة الفيديو', 'كتابة ومونتاج وصوت'],
+  security_firm: ['Safety observatory', 'Looks for weak spots and risks', 'مرصد الأمان', 'يبحث عن نقاط الضعف والمخاطر'],
+  marketing_studio: ['Marketing cottage', 'Tells the world about your project', 'كوخ التسويق', 'يعرّف العالم بمشروعك'],
+  ai_research_lab: ['Research greenhouse', 'Tests ideas and compares AI answers', 'مختبر الأبحاث', 'يختبر الأفكار ويقارن إجابات الذكاء'],
+  devops_ops: ['Launch station', 'Puts your project online and keeps it running', 'محطة الإطلاق', 'ينشر مشروعك ويبقيه يعمل'],
+  custom: ['Your own cottage', 'Any team you like', 'كوخك الخاص', 'أي فريق تريده'],
+};
+// Jobs: [English, plain meaning, Arabic, plain meaning]
+export const JOBS = {
+  pm: ['Product Manager', 'Keeps everyone on the same plan', 'مدير المنتج', 'يبقي الجميع على خطة واحدة'],
+  po: ['Product Owner', 'Decides what matters most', 'مالك المنتج', 'يقرر ما هو الأهم'],
+  architect: ['Tech Lead', 'Decides how it is built', 'القائد التقني', 'يقرر طريقة البناء'],
+  'frontend-dev': ['Frontend Developer', 'Builds what people see and tap', 'مطوّر الواجهات', 'يبني ما يراه الناس ويضغطونه'],
+  'backend-dev': ['Backend Developer', 'Builds the part behind the screen', 'مطوّر الخلفية', 'يبني ما وراء الشاشة'],
+  'qa-verifier': ['Quality Checker', 'Tests everything before it is done', 'فاحص الجودة', 'يختبر كل شيء قبل اكتماله'],
+  designer: ['Design Lead', 'Designs the screens', 'قائد التصميم', 'يصمم الشاشات'],
+  'agency-creative': ['Brand Designer', 'Picks the colours and style', 'مصمم الهوية', 'يختار الألوان والأسلوب'],
+  specialist: ['Specialist', 'Helps with one special skill', 'مختص', 'يساعد بمهارة خاصة'],
+  worker: ['Helper', 'Does small tasks anywhere', 'مساعد', 'ينجز المهام الصغيرة'],
+  'overflow-dev': ['Extra Developer', 'Joins when there is a lot to build', 'مطوّر إضافي', 'ينضم عندما يكثر العمل'],
+  'game-designer': ['Game Designer', 'Makes the rules fun', 'مصمم ألعاب', 'يجعل القواعد ممتعة'],
+  'gameplay-dev': ['Game Programmer', 'Makes the game move', 'مبرمج ألعاب', 'يجعل اللعبة تتحرك'],
+  'game-artist': ['Game Artist', 'Makes the characters and places', 'فنان ألعاب', 'يرسم الشخصيات والأماكن'],
+  'video-director': ['Video Director', 'Writes and directs the video', 'مخرج الفيديو', 'يكتب الفيديو ويخرجه'],
+  'vfx-editor': ['Video Editor', 'Cuts the video and adds effects', 'محرر الفيديو', 'يقص الفيديو ويضيف المؤثرات'],
+  'sound-producer': ['Sound Producer', 'Makes music and sound', 'منتج الصوت', 'يصنع الموسيقى والصوت'],
+};
+export const TITLES = { chihiro: ['Motion Designer', 'Makes the screens move', 'مصمم الحركة', 'يحرّك الشاشات'] };
+export const NAMES = { Elena: 'إيلينا', Maya: 'مايا', Marcus: 'ماركوس', Leo: 'ليو', Devon: 'ديفون', Nora: 'نورا', Sora: 'سورا', Kiki: 'كيكي', Chihiro: 'شيهيرو', Haku: 'هاكو', Pazu: 'بازو', Mei: 'مي', Howl: 'هاول', Sophie: 'صوفي', Fio: 'فيو', Ashitaka: 'أشيتاكا', San: 'سان', Marco: 'ماركو', Lin: 'لين', Nausicaa: 'ناوسيكا', Curtis: 'كورتيس', Sheeta: 'شيتا', Yubaba: 'يوبابا', Arrietty: 'أرييتي' };
+// The built in steps, by the start of their English title: [plain English, Arabic, done when (English), done when (Arabic)]
+export const STEPS = [
+  ['Agree on the coffee', 'Agree on the coffee shop plan', 'اتفق على خطة المقهى', ['The first version is clear', 'Everyone knows their job'], ['النسخة الأولى واضحة', 'الجميع يعرف عمله']],
+  ['Choose colours', 'Choose colours, letters and logo', 'اختر الألوان والخطوط والشعار', ['Main screens are approved'], ['الشاشات الرئيسية معتمدة']],
+  ['Build the menu', 'Build the menu and booking pages', 'ابنِ صفحتي القائمة والحجز', ['You can book a table', 'It works on a phone'], ['يمكنك حجز طاولة', 'تعمل على الهاتف']],
+  ['Make a small', 'Make a small coffee game', 'اصنع لعبة قهوة صغيرة', ['You can win and lose'], ['يمكنك الفوز والخسارة']],
+  ['Film a 30', 'Film a 30 second opening video', 'اصنع فيديو افتتاح مدته 30 ثانية', ['The final video is saved'], ['الفيديو النهائي محفوظ']],
+  ['Check everything', 'Check everything before opening day', 'افحص كل شيء قبل يوم الافتتاح', ['All tests pass'], ['كل الاختبارات ناجحة']],
+  ['Scope PRD', 'Write down what we build and what we skip', 'اكتب ما سنبنيه وما سنتركه', ['The first version is clear', 'Every building knows its job'], ['النسخة الأولى واضحة', 'كل مبنى يعرف عمله']],
+  ['Architecture', 'Decide how the parts fit together', 'قرر كيف تترابط الأجزاء', ['Nobody works on the same file', 'Shared pieces are agreed'], ['لا أحد يعمل على الملف نفسه', 'الأجزاء المشتركة متفق عليها']],
+  ['Design system', 'Design the look and a clickable sample', 'صمم الشكل ونموذجاً قابلاً للنقر', ['Colours and letters are chosen', 'Main screens are approved'], ['الألوان والخطوط مختارة', 'الشاشات الرئيسية معتمدة']],
+  ['Core application', 'Build the main parts', 'ابنِ الأجزاء الرئيسية', ['The main path works start to end', 'No errors while using it'], ['المسار الرئيسي يعمل من البداية للنهاية', 'لا أخطاء أثناء الاستخدام']],
+  ['Playable core', 'Make the game playable', 'اجعل اللعبة قابلة للعب', ['You can win and lose', 'The first level looks finished'], ['يمكنك الفوز والخسارة', 'المرحلة الأولى تبدو مكتملة']],
+  ['Script, motion', 'Make the video with sound', 'اصنع الفيديو مع الصوت', ['The scenes are approved', 'The final video is saved'], ['المشاهد معتمدة', 'الفيديو النهائي محفوظ']],
+  ['Full QA', 'Check everything before you get it', 'افحص كل شيء قبل التسليم', ['All tests pass', 'It looks and works right'], ['كل الاختبارات ناجحة', 'يبدو ويعمل كما يجب']],
+];
