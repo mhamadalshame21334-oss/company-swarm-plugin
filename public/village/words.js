@@ -6,7 +6,7 @@ const en = {
   demo: 'Demo', demoHint: 'Practice data. No real AI is running and these numbers are not real.', live: 'Live',
   done: (a, b) => `${a} of ${b} steps done`, light: 'Light', day: 'Day', golden: 'Sunset', night: 'Night', sound: 'Sound', on: 'On', off: 'Off', close: 'Close', back: 'Back', next: 'Next', cancel: 'Cancel',
   dock: { village: 'Village', project: 'New project', plan: 'Plan', result: 'Result', team: 'Team', build: 'Buildings', memory: 'Memory', rules: 'Ask me', cost: 'Usage', news: 'News', connect: 'Install' },
-  square: 'Village square', run: 'Play', pause: 'Pause', finished: 'All steps are done. Well played, team!',
+  square: 'The village', run: 'Play', pause: 'Pause', finished: 'All steps are done. Well played, team!',
   // interview
   ask: 'Question', of: 'of', choose: 'Choose the rest for me', needIdea: 'Write a few words about your idea first.',
   q: {
@@ -81,6 +81,8 @@ const en = {
   sent: { sent: 'Sent. They read it after their next step', read: 'Read' },
   inst: ['Paste this in your terminal, once', 'Open Claude Code in your project folder', 'Type this, and the village opens'], instHelp: 'You need Claude Code, signed in with your own plan. Nothing else to buy and no key to copy.', guide: 'Read the full guide', othersHint: 'Cursor, Windsurf, Codex and Antigravity get the older text version for now. The living village works with Claude Code.',
   view: { left: 'Turn left', right: 'Turn right', in: 'Closer', out: 'Further', rest: 'Back to the start', hint: 'Drag to look around. Scroll or pinch to come closer.' },
+  walk: { you: 'You', youHint: 'Choose how you look in the village.', how: 'How to get around', out: 'Go outside', board: 'Notice board', readBoard: 'Read the plan', plot: 'Open a building here', start: 'Start a project', talk: (n) => `Talk to ${n}`, go: (n) => `Go into ${n}`, busy: (n) => `${n} working`, needs: (n) => (n === 1 ? '1 needs you' : `${n} need you`),
+    keys: [['W A S D', 'or the arrow keys: walk'], ['Shift', 'hold it to run'], ['E', 'talk, or open a door'], ['+ -', 'or the mouse wheel: closer and further']], hint: 'Walk with W A S D or the arrow keys, or click where you want to go. Drag to look around.', touch: 'On a phone: use the round stick to walk, or tap where you want to go. Drag to look around.' },
 };
 const ar = {
   dir: 'rtl', locale: 'ar-u-nu-latn', other: 'English', opening: 'نفتح القرية…',
@@ -88,7 +90,7 @@ const ar = {
   demo: 'تجربة', demoHint: 'بيانات للتجربة. لا يعمل ذكاء اصطناعي حقيقي الآن وهذه الأرقام ليست حقيقية.', live: 'مباشر',
   done: (a, b) => `اكتمل ${a} من ${b} خطوات`, light: 'الإضاءة', day: 'نهار', golden: 'غروب', night: 'ليل', sound: 'الصوت', on: 'يعمل', off: 'متوقف', close: 'إغلاق', back: 'رجوع', next: 'التالي', cancel: 'إلغاء',
   dock: { village: 'القرية', project: 'مشروع جديد', plan: 'الخطة', result: 'النتيجة', team: 'الفريق', build: 'المباني', memory: 'الذاكرة', rules: 'اسألني', cost: 'الاستهلاك', news: 'الأخبار', connect: 'التثبيت' },
-  square: 'ساحة القرية', run: 'شغّل', pause: 'أوقف', finished: 'اكتملت كل الخطوات. أحسنتم!',
+  square: 'القرية', run: 'شغّل', pause: 'أوقف', finished: 'اكتملت كل الخطوات. أحسنتم!',
   ask: 'السؤال', of: 'من', choose: 'اختر الباقي عني', needIdea: 'اكتب بضع كلمات عن فكرتك أولاً.',
   q: {
     goal: ['ماذا تريد أن تبني؟', 'اكتبها بكلماتك، والفريق يحوّلها إلى خطة.'],
@@ -151,6 +153,8 @@ const ar = {
   sent: { sent: 'أُرسلت، ويقرؤها بعد خطوته التالية', read: 'قُرئت' },
   inst: ['الصق هذا في الطرفية مرة واحدة', 'افتح Claude Code في مجلد مشروعك', 'اكتب هذا لتفتح القرية'], instHelp: 'تحتاج إلى Claude Code مسجلاً باشتراكك. لا شيء آخر تشتريه ولا مفتاح تنسخه.', guide: 'اقرأ الدليل الكامل', othersHint: 'تحصل Cursor وWindsurf وCodex وAntigravity على النسخة النصية القديمة حالياً. القرية الحية تعمل مع Claude Code.',
   view: { left: 'لف يساراً', right: 'لف يميناً', in: 'اقترب', out: 'ابتعد', rest: 'العودة للبداية', hint: 'اسحب لتنظر حولك، وقرّب بالعجلة أو بإصبعين.' },
+  walk: { you: 'أنت', youHint: 'اختر شكلك في القرية.', how: 'كيف تتحرك', out: 'اخرج إلى القرية', board: 'لوحة الإعلانات', readBoard: 'اقرأ الخطة', plot: 'افتح مبنى هنا', start: 'ابدأ مشروعاً', talk: (n) => `تحدث مع ${n}`, go: (n) => `ادخل ${n}`, busy: (n) => (n === 1 ? 'شخص يعمل' : n === 2 ? 'شخصان يعملان' : `${n} يعملون`), needs: (n) => (n === 1 ? 'شخص يحتاجك' : n === 2 ? 'شخصان يحتاجانك' : `${n} يحتاجونك`),
+    keys: [['W A S D', 'أو الأسهم: للمشي'], ['Shift', 'اضغطه مطولاً لتركض'], ['E', 'لتتحدث أو تفتح باباً'], ['+ -', 'أو عجلة الفأرة: للاقتراب والابتعاد']], hint: 'امشِ بمفاتيح W A S D أو الأسهم، أو انقر حيث تريد الذهاب. اسحب لتنظر حولك.', touch: 'على الهاتف: امشِ بالعصا الدائرية أو المس المكان الذي تريده، واسحب لتنظر حولك.' },
 };
 export const WORDS = { en, ar };
 

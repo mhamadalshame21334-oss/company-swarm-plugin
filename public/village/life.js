@@ -1,17 +1,24 @@
 // How people move through a room: where the floor is free, the way from one place to another, and what they do when they get there.
 import * as THREE from 'three';
 
-const CELL = 0.14; const BODY = 0.17; // metres
 const inside = (poly, x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i]; const b = poly[j]; if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) c = !c; } return c; };
 const toEdge = (poly, x, z) => { let d = 1e9; for (let i = 0; i < poly.length; i++) { const a = poly[i]; const b = poly[(i + 1) % poly.length]; const dx = b.x - a.x; const dz = b.z - a.z; const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - a.x - dx * t, z - a.z - dz * t)); } return d; };
 
-/** floor: corners of the walkable floor. things: [{poly}] or [{x, z, r}] that stand on it. */
-export function makeWays(floor, things) {
+function heap() { // the smallest number comes out first
+  const k = []; const v = []; const swap = (i, j) => { [k[i], k[j]] = [k[j], k[i]]; [v[i], v[j]] = [v[j], v[i]]; };
+  return { size: () => k.length, put(n, x) { let i = k.push(n) - 1; v.push(x); while (i && k[(i - 1) >> 1] > k[i]) { swap(i, (i - 1) >> 1); i = (i - 1) >> 1; } },
+    take() { const x = v[0]; const n = k.pop(); const y = v.pop(); if (k.length) { k[0] = n; v[0] = y; let i = 0; for (;;) { let m = i; for (const j of [2 * i + 1, 2 * i + 2]) if (j < k.length && k[j] < k[m]) m = j; if (m === i) break; swap(i, m); i = m; } } return x; } };
+}
+
+/** floor: corners of the walkable floor. things: [{poly}] or [{x, z, r}] that stand on it. cell: how fine the map is, body: how wide a person is, in metres. */
+export function makeWays(floor, things, { cell: CELL = 0.14, body: BODY = 0.17 } = {}) {
   const x0 = Math.min(...floor.map((p) => p.x)); const x1 = Math.max(...floor.map((p) => p.x)); const z0 = Math.min(...floor.map((p) => p.z)); const z1 = Math.max(...floor.map((p) => p.z));
   const W = Math.ceil((x1 - x0) / CELL) + 1; const H = Math.ceil((z1 - z0) / CELL) + 1; const free = new Uint8Array(W * H);
   const X = (i) => x0 + (i % W) * CELL; const Z = (i) => z0 + Math.floor(i / W) * CELL;
-  const blocked = (x, z, room = BODY) => things.some((t) => (t.poly ? inside(t.poly, x, z) || toEdge(t.poly, x, z) < room : Math.hypot(x - t.x, z - t.z) < t.r + room * 0.6));
-  for (let i = 0; i < free.length; i++) free[i] = inside(floor, X(i), Z(i)) && toEdge(floor, X(i), Z(i)) > BODY && !blocked(X(i), Z(i)) ? 1 : 0;
+  const all = things.map((t) => (t.poly ? { ...t, a: Math.min(...t.poly.map((p) => p.x)), b: Math.max(...t.poly.map((p) => p.x)), c: Math.min(...t.poly.map((p) => p.z)), d: Math.max(...t.poly.map((p) => p.z)) } : { ...t, a: t.x - t.r, b: t.x + t.r, c: t.z - t.r, d: t.z + t.r }));
+  const blocked = (x, z, room = BODY) => all.some((t) => x > t.a - room && x < t.b + room && z > t.c - room && z < t.d + room && (t.poly ? inside(t.poly, x, z) || toEdge(t.poly, x, z) < room : Math.hypot(x - t.x, z - t.z) < t.r + room * 0.6));
+  const open = (x, z, room = BODY) => inside(floor, x, z) && toEdge(floor, x, z) > room && !blocked(x, z, room);
+  for (let i = 0; i < free.length; i++) free[i] = open(X(i), Z(i)) ? 1 : 0;
   // keep only the biggest connected piece, so nobody walks to a place that is cut off
   const zone = new Int32Array(W * H); let best = 0; let most = 0; let n = 0;
   const around = (i) => { const x = i % W; const r = []; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const j = i + b * W + a; if ((a || b) && x + a >= 0 && x + a < W && j >= 0 && j < free.length && free[j] && (!a || !b || (free[i + a] && free[i + b * W]))) r.push([j, a && b ? 1.414 : 1]); } return r; };
@@ -22,16 +29,16 @@ export function makeWays(floor, things) {
   const clear = (a, b) => { const d = Math.hypot(b.x - a.x, b.z - a.z); for (let t = 0; t <= d; t += CELL / 2) if (!at(a.x + ((b.x - a.x) * t) / (d || 1), a.z + ((b.z - a.z) * t) / (d || 1))) return false; return true; };
   return {
     size: most, free: at,
+    /** Is there room for a person exactly here? A little less strict than the map, so nobody gets stuck on a corner. */
+    open: (x, z) => open(x, z, BODY * 0.8),
     nearest(p) { const i = near(p); return i < 0 ? p.clone() : new THREE.Vector3(X(i), 0, Z(i)); },
     some() { const all = []; for (let i = 0; i < free.length; i++) if (free[i]) all.push(i); const i = all[Math.floor(Math.random() * all.length)]; return new THREE.Vector3(X(i), 0, Z(i)); },
     /** The way from a to b as points on the floor. Starts and ends may be chairs. */
     path(a, b) {
       const s = near(a); const e = near(b); if (s < 0 || e < 0) return [b.clone()];
-      const cost = new Map([[s, 0]]); const from = new Map(); const open = [[0, s]]; const far = (i) => Math.hypot(X(i) - X(e), Z(i) - Z(e)) / CELL;
-      while (open.length) {
-        let m = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[m][0]) m = i; const [, c] = open.splice(m, 1)[0]; if (c === e) break;
-        for (const [j, step] of around(c)) { const g = cost.get(c) + step; if (g < (cost.get(j) ?? 1e9)) { cost.set(j, g); from.set(j, c); open.push([g + far(j), j]); } }
-      }
+      const cost = new Map([[s, 0]]); const from = new Map(); const todo = heap(); todo.put(0, s); const far = (i) => Math.hypot(X(i) - X(e), Z(i) - Z(e)) / CELL;
+      const done = new Uint8Array(W * H);
+      while (todo.size()) { const c = todo.take(); if (c === e) break; if (done[c]) continue; done[c] = 1; for (const [j, step] of around(c)) { const g = cost.get(c) + step; if (g < (cost.get(j) ?? 1e9)) { cost.set(j, g); from.set(j, c); todo.put(g + far(j), j); } } }
       const cells = [e]; while (from.has(cells[0])) cells.unshift(from.get(cells[0])); const pts = cells.map((i) => new THREE.Vector3(X(i), 0, Z(i)));
       const out = [pts[0]]; for (let i = 0; i < pts.length - 1;) { let j = pts.length - 1; while (j > i + 1 && !clear(pts[i], pts[j])) j -= 1; out.push(pts[j]); i = j; }
       out.push(b.clone()); return out;
@@ -71,7 +78,7 @@ export class Dweller {
   step(dt, calm) {
     const { room } = this; const t = room.clock; const walking = this.way.length > 0; let aim = this.place.yaw;
     if (walking) {
-      const goal = this.way[0]; const dx = goal.x - this.pos.x; const dz = goal.z - this.pos.z; const d = Math.hypot(dx, dz); const go = 0.95 * dt;
+      const goal = this.way[0]; const dx = goal.x - this.pos.x; const dz = goal.z - this.pos.z; const d = Math.hypot(dx, dz); const go = (room.pace || 0.95) * dt;
       if (d <= go || calm) { this.pos.set(goal.x, 0, goal.z); this.way.shift(); if (!this.way.length) this.arrive(); } else { this.pos.x += (dx / d) * go; this.pos.z += (dz / d) * go; }
       if (d > 0.02) aim = Math.atan2(dx, dz);
       if (calm && this.way.length) return this.step(dt, calm);
@@ -89,19 +96,45 @@ export class Dweller {
 
 /** The places of one room, made from the room's own list. */
 export class Living {
-  constructor({ ways, seats, rest, front, meet, eye }) { Object.assign(this, { ways, rest, front, meet, eye }); this.seats = seats; this.clock = 0; this.people = []; }
+  constructor({ ways, seats, rest, front, meet, eye, pace, big }) { Object.assign(this, { ways, rest, front, meet, eye }); this.pace = pace; this.big = big; this.seats = seats; this.clock = 0; this.people = []; }
 
   beside(other, me) {
-    const at = other.place.pos; let best = null; let score = 1e9;
-    for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; const p = new THREE.Vector3(at.x + Math.sin(a) * 0.72, 0, at.z + Math.cos(a) * 0.72); if (!this.ways.free(p.x, p.z)) continue; const crowd = this.people.some((x) => x !== me && x.place.pos.distanceTo(p) < 0.45); const s = p.distanceTo(me.pos) * 0.4 + (crowd ? 5 : 0) + Math.max(0, p.z - at.z) * 0.8; if (s < score) { score = s; best = p; } }
+    const at = other.place.pos; let best = null; let score = 1e9; const near = 0.72 * (this.big || 1);
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; const p = new THREE.Vector3(at.x + Math.sin(a) * near, 0, at.z + Math.cos(a) * near); if (!this.ways.free(p.x, p.z)) continue; const crowd = this.people.some((x) => x !== me && x.place.pos.distanceTo(p) < 0.45 * (this.big || 1)); const s = p.distanceTo(me.pos) * 0.4 + (crowd ? 5 : 0) + Math.max(0, p.z - at.z) * 0.8; if (s < score) { score = s; best = p; } }
     const pos = best || this.ways.nearest(at); return { pos, yaw: facing(pos, at), pose: 'talk' };
   }
 
   stage(me) { const i = Math.max(0, this.people.filter((x) => x === me || x.want === 'ask' || x.want === 'cheer').indexOf(me)); const spot = this.front[i % this.front.length]; const pos = this.ways.nearest(spot); return { pos, yaw: facing(pos, this.eye), pose: 'wave' }; }
-  circle(me) { const list = this.people.filter((x) => x.want === 'meet'); const i = Math.max(0, list.indexOf(me)); const n = Math.max(2, list.length); const a = Math.PI + (i / (n - 1) - 0.5) * Math.min(4.2, n * 0.95); const r = 0.5 + n * 0.07; // an open circle, so you can see their faces
+  circle(me) { const list = this.people.filter((x) => x.want === 'meet'); const i = Math.max(0, list.indexOf(me)); const n = Math.max(2, list.length); const a = Math.PI + (i / (n - 1) - 0.5) * Math.min(4.2, n * 0.95); const r = (0.5 + n * 0.07) * (this.big || 1); // an open circle, so you can see their faces
     const pos = this.ways.nearest(new THREE.Vector3(this.meet.x + Math.sin(a) * r, 0, this.meet.z + Math.cos(a) * r)); return { pos, yaw: facing(pos, this.meet), pose: i % 2 ? 'talk' : 'read', carry: i % 2 ? null : 'book' }; }
   leisure(me) {
     const open = this.rest.filter((p) => !p.by && p !== me.place); if (open.length && Math.random() < 0.8) return pick(open);
     const pos = this.ways.some(); return { pos, yaw: facing(pos, this.eye) + (Math.random() - 0.5) * 1.4, pose: Math.random() < 0.4 ? 'drink' : 'stand', carry: Math.random() < 0.4 ? 'cup' : null };
+  }
+}
+
+/** You: walks where the keys, the stick or a click say, and slides along walls instead of getting stuck. */
+export class Walker {
+  constructor(body) { Object.assign(this, { body, pos: new THREE.Vector3(), yaw: 0, way: [], speed: 0, clock: 0, then: null, by: false }); }
+  put(pos, yaw) { this.pos.copy(pos).setY(0); this.yaw = yaw; this.stop(); }
+  stop() { this.way = []; this.then = null; }
+  /** Walk to a place on the floor, then do something. */
+  go(ways, to, then = null) { this.way = ways.path(this.pos, to).slice(1); this.then = then; }
+  /** Nobody walks through somebody else. */
+  apart(others, room, ways) { for (const o of others) { const dx = this.pos.x - o.x; const dz = this.pos.z - o.z; const d = Math.hypot(dx, dz); if (d >= room || d < 1e-4) continue; const nx = o.x + (dx / d) * room; const nz = o.z + (dz / d) * room; if (ways.open(nx, nz)) this.pos.set(nx, 0, nz); } }
+  /** steer: { x: right, y: forward, run }. turn: where the camera stands around you. pace: metres in a second. */
+  step(dt, steer, turn, ways, pace) {
+    let { x, y } = steer; const push = Math.min(1, Math.hypot(x, y)); this.by = push > 0.08; const v = (steer.run ? 1.8 : 1) * pace; let went = 0;
+    if (this.by) {
+      this.stop(); const k = push / Math.hypot(x, y); x *= k; y *= k; const a = Math.atan2(-Math.sin(turn) * y + Math.cos(turn) * x, -Math.cos(turn) * y - Math.sin(turn) * x); const go = v * push * dt; const stuck = !ways.open(this.pos.x, this.pos.z);
+      for (const off of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.35, -1.35]) { const d = go * Math.cos(off); const nx = this.pos.x + Math.sin(a + off) * d; const nz = this.pos.z + Math.cos(a + off) * d; if (ways.open(nx, nz)) { this.pos.set(nx, 0, nz); went = Math.cos(off); break; } }
+      if (!went && stuck) { const p = ways.nearest(this.pos); const d = Math.hypot(p.x - this.pos.x, p.z - this.pos.z) || 1; this.pos.x += ((p.x - this.pos.x) / d) * go; this.pos.z += ((p.z - this.pos.z) / d) * go; went = 1; }
+      this.yaw += wrap(a - this.yaw) * Math.min(1, dt * 11);
+    } else if (this.way.length) {
+      const p = this.way[0]; const dx = p.x - this.pos.x; const dz = p.z - this.pos.z; const d = Math.hypot(dx, dz); const far = d + this.way.slice(1).reduce((n, q, i) => n + q.distanceTo(this.way[i]), 0); const go = v * (far > 9 ? 1.5 : 1) * dt; went = 1;
+      if (d <= go) { this.pos.set(p.x, 0, p.z); this.way.shift(); if (!this.way.length) { const { then } = this; this.then = null; then?.(); } } else { this.pos.x += (dx / d) * go; this.pos.z += (dz / d) * go; }
+      if (d > 0.03) this.yaw += wrap(Math.atan2(dx, dz) - this.yaw) * Math.min(1, dt * 9);
+    }
+    this.speed = went * (this.by ? Math.max(0.5, push) : 1); this.clock += dt * (steer.run && this.by ? 1.45 : 1); return went > 0;
   }
 }

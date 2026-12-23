@@ -92,6 +92,7 @@ export const LIFE = {
   ],
   desks: [{ at: [600, 668], turn: 60 }, { at: [846, 602], turn: -60 }, { at: [716, 640], turn: -60 }, { at: [490, 720], turn: 60 }, { at: [940, 600], turn: -120 }],
   rest: [{ at: [956, 612], face: [900, 700], pose: 'drink', carry: 'cup' }, { at: [690, 560], face: [760, 640], pose: 'read', carry: 'book' }, { at: [500, 560], face: [470, 640], pose: 'drink', carry: 'cup' }, { at: [640, 700], face: [700, 760], pose: 'read', carry: 'book' }],
+  door: [960, 604], // where you go outside
   front: [[560, 730], [640, 700], [720, 668], [800, 640]], meet: [690, 636], screens: {},
   board: { on: [[276, 64], [464, 47], [464, 127], [276, 149]], k: null, wall: [[40, 580], [609, 411]] }, wood: '#bd854c',
 };

@@ -104,6 +104,7 @@ export const LIFE = {
   ],
   desks: [{ at: [985, 636], turn: -120 }, { at: [860, 690], turn: -120 }, { at: [905, 575], turn: -125 }, { at: [1090, 645], turn: -120 }, { at: [745, 735], turn: -118 }, { at: [395, 690], turn: 115 }],
   rest: [{ at: [218, 609], face: [330, 640], sit: 0.36, step: [262, 622] }, { at: [287, 588], face: [390, 620], sit: 0.36, step: [330, 604] }, { at: [830, 540], face: [760, 640], pose: 'drink', carry: 'cup' }, { at: [775, 520], face: [740, 480], pose: 'read', carry: 'book' }, { at: [1130, 612], face: [1090, 700], pose: 'read', carry: 'book' }, { at: [420, 625], face: [500, 720], pose: 'drink', carry: 'cup' }],
+  door: [330, 664], // where you go outside
   front: [[790, 712], [872, 700], [955, 676], [1040, 650]], meet: [905, 618],
   screens: { // corners in the picture: top left, top right, bottom right, bottom left
     crtA: { on: [[479.5, 442.5], [510.5, 451], [507, 479.5], [476, 470.5]], y: 485, h: 0.62, out: 0.13 }, monB: { on: [[606, 412.5], [637.5, 408], [637.5, 432.5], [604.5, 437]], y: 446, h: 0.62, out: 0.07 },

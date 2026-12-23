@@ -20,7 +20,7 @@ const WORDS = {
     guide: [
       ['Answer a few questions', 'Press New project, write your idea in your own words, and choose from easy answers. You can also start with a ready made team.'],
       ['Look at the plan and press Start', 'Claude looks at your project first and writes the plan. You see who works, what each step makes, and how much of your plan the team may use. Change anything you want. Nothing starts before you press Start.'],
-      ['Watch, or go away', 'People walk to their desks and work, and their screens show the real files. Click a person to write to them. Keep the Claude Code window open.'],
+      ['Watch, or go away', 'Walk through the village and go into a building to see its team work. Their screens show the real files. Click a person to write to them. Keep the Claude Code window open.'],
       ['Answer the cards', 'When the team needs you, a card appears. For example, they ask before they delete something or send something online.'],
       ['See the result', 'The finished project opens in the village. Write what you want to be different, and the team continues.'],
     ],
@@ -66,7 +66,7 @@ const WORDS = {
     guide: [
       ['أجب عن أسئلة قليلة', 'اضغط على مشروع جديد، واكتب فكرتك بكلماتك، واختر من إجابات سهلة. ويمكنك أن تبدأ بفريق جاهز.'],
       ['راجع الخطة واضغط ابدأ', 'ينظر Claude إلى مشروعك أولاً ويكتب الخطة. ترى من يعمل، وماذا تنتج كل خطوة، وكم يستخدم الفريق من اشتراكك. غيّر ما تريد. لا يبدأ شيء قبل أن تضغط ابدأ.'],
-      ['شاهد، أو اذهب وارجع', 'يمشي العمّال إلى مكاتبهم ويعملون، وتعرض شاشاتهم الملفات الحقيقية. اضغط على أي شخص لتكتب له. اترك نافذة Claude Code مفتوحة.'],
+      ['شاهد، أو اذهب وارجع', 'تجوّل في القرية وادخل أي مبنى لترى فريقه يعمل، وتعرض شاشاتهم الملفات الحقيقية. اضغط على أي شخص لتكتب له. اترك نافذة Claude Code مفتوحة.'],
       ['أجب عن البطاقات', 'عندما يحتاجك الفريق تظهر بطاقة. مثلاً، يسألونك قبل حذف شيء أو إرساله إلى الإنترنت.'],
       ['شاهد النتيجة', 'يفتح المشروع الجاهز داخل القرية. اكتب ما تريد تغييره، ويكمل الفريق.'],
     ],

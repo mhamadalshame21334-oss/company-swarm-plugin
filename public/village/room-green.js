@@ -56,6 +56,7 @@ export const LIFE = {
   ],
   desks: [{ at: [860, 650], turn: -60 }, { at: [790, 716], turn: 60 }, { at: [860, 578], turn: -60 }, { at: [700, 660], turn: 60 }, { at: [960, 700], turn: -60 }],
   rest: [{ at: [660, 640], face: [700, 740], pose: 'drink', carry: 'cup' }, { at: [820, 560], face: [800, 660], pose: 'read', carry: 'book' }, { at: [540, 560], face: [560, 660], pose: 'drink', carry: 'cup' }, { at: [900, 700], face: [900, 800], pose: 'read', carry: 'book' }],
+  door: [912, 676], // where you go outside
   front: [[660, 716], [740, 740], [830, 722], [910, 690]], meet: [790, 640], screens: {},
   board: { on: [[797, 334], [899, 358], [899, 434], [797, 408]], wall: [[505, 400], [1166, 592]] }, wood: '#a97642',
 };
