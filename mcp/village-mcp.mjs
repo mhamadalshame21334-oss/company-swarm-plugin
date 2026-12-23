@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Seven tools that connect Claude Code to the village. The village page lives as long as this Claude Code window.
+// The tools that connect Claude Code to the village. The village page lives as long as this Claude Code window.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,13 +13,16 @@ const LINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 's
 const WAIT = 20 * 60 * 1000;
 const text = { type: 'string' };
 const tool = (name, description, properties = {}, required = []) => ({ name, description, inputSchema: { type: 'object', properties, required } });
+const STEP = { type: 'object', properties: { id: text, title: { ...text, description: 'Short and simple, in the user\'s language' }, owner: { ...text, description: 'worker id' }, status: { enum: ['backlog', 'in_progress', 'qa', 'done'] }, acceptance: { type: 'array', items: text, description: 'How we know it is done' }, files: { type: 'array', items: text, description: 'Files and folders only this owner changes, such as src/menu/ or index.html' } }, required: ['id', 'title', 'owner'] };
 const TOOLS = [
   tool('village_open', 'Open the village for this project in the browser. Call it first.', { browser: { type: 'boolean', description: 'false when the user does not want a new browser tab' } }),
   tool('village_wait', 'Wait until the user does something in the village: starts a project or writes a message. Returns what they want. If it returns "quiet", nothing happened yet.'),
-  tool('village_plan', 'Replace the list of steps, for example after reading the project. Keep the ids of steps that stay.', { steps: { type: 'array', items: { type: 'object', properties: { id: text, title: { ...text, description: 'Short and simple, in the user\'s language' }, owner: { ...text, description: 'worker id' }, status: { enum: ['backlog', 'in_progress', 'qa', 'done'] }, acceptance: { type: 'array', items: text, description: 'How we know it is done' } }, required: ['id', 'title', 'owner'] } } }, ['steps']),
-  tool('village_step', 'Move one step. in_progress when work starts, qa while it is checked, done only after the check passed.', { id: text, status: { enum: ['backlog', 'in_progress', 'qa', 'done'] }, worker: { ...text, description: 'New owner, when it changes' } }, ['id', 'status']),
+  tool('village_propose', 'Only after village_wait returned "plan": send the plan you wrote. The user sees it, can change it, and then presses Start.', { size: { enum: ['small', 'medium', 'large'], description: 'small: 1 builder. medium: 2 or 3 people. large: only when big parts can be built side by side.' }, why: { ...text, description: 'One or two simple sentences for the user: why this team and these steps' }, people: { type: 'array', items: { type: 'object', properties: { worker: { ...text, description: 'id from the list of people' }, job: { ...text, description: 'What this person does here, short' }, model: { enum: ['haiku', 'sonnet', 'opus'] } }, required: ['worker'] } }, steps: { type: 'array', items: STEP } }, ['size', 'why', 'people', 'steps']),
+  tool('village_plan', 'Replace the list of steps, for example to add one. Give the ids of steps that stay: they keep their state.', { steps: { type: 'array', items: { ...STEP, required: ['id'] } } }, ['steps']),
+  tool('village_step', 'Move one step. in_progress when work starts, qa while it is checked, done only after the check passed.', { id: text, status: { enum: ['backlog', 'in_progress', 'qa', 'done'] }, worker: { ...text, description: 'New owner, when it changes' }, files: { type: 'array', items: text, description: 'Files and folders only this owner may change while the step runs. Others are blocked.' } }, ['id', 'status']),
   tool('village_ask', 'Ask the user a question on a card in the village, and wait for the answer. Use it when a choice is theirs to make.', { worker: { ...text, description: 'Who asks (worker id)' }, question: text, options: { type: 'array', items: text, maxItems: 4, description: 'Up to four short answers. The user can also write their own.' } }, ['worker', 'question']),
   tool('village_say', 'Speak in the name of a worker: to the user, or to another worker.', { worker: text, text, to: { ...text, description: '"user" or a worker id' } }, ['worker', 'text']),
+  tool('village_round', 'Only for a comparison: marks the start and the end of a round, so that the village can measure it.', { round: { enum: ['one', 'team'] }, event: { enum: ['start', 'end'] }, open: { ...text, description: 'At the end: the file or address to look at' }, passed: { type: 'number', description: 'At the end: how many checks passed' }, checks: { type: 'number', description: 'At the end: how many checks there were, the same for both rounds' }, note: { ...text, description: 'At the end: one or two simple, honest sentences about the result' } }, ['round', 'event']),
   tool('village_remember', 'Save one lasting fact about this project or how the user likes things. The team reads it at the start of every project.', { text }, ['text']),
   tool('village_result', 'Show the finished work to the user. Call it once, after the checks passed.', { title: text, summary: { ...text, description: 'What was made and how to use it, in simple words. Say honestly what was not tested or is missing.' }, open: { ...text, description: 'What to show: a file in the project such as index.html, or an address such as http://localhost:3000. Leave out when there is nothing to look at.' } }, ['title', 'summary']),
 ];
@@ -41,10 +44,17 @@ const MODEL = { haiku: 'haiku', sonnet: 'sonnet', opus: 'opus' };
 function job(store) {
   const s = store.state; const rules = [];
   if (s.limit.tokens) rules.push(`Stop limit for the whole team: ${s.limit.tokens.toLocaleString('en')} tokens. Plan for less than that.`);
-  if (s.limit.five) rules.push(`Stop limit: ${s.limit.five}% of the user's 5 hour plan window.`);
-  return { event: 'start', project: s.project.name, idea: s.project.idea, answers: s.project.answers, language: s.project.lang === 'ar' ? 'Arabic. Write everything the user reads in simple Arabic.' : 'English. Write everything the user reads in simple English.',
-    team: store.people().map((a) => ({ worker: a.id, name: a.name, job: a.title, building: s.companies[a.companyId]?.name, brief: a.brief, model: MODEL[a.llmModel] })), steps: s.plan.stories.map(({ id, title, owner, acceptance }) => ({ id, title, owner, acceptance })), rules, team_memory: store.memory(),
+  if (s.limit.five) rules.push(`Stop limit: this project may use ${s.limit.five}% of the user's 5 hour plan window.`);
+  const compare = s.compare ? { compare: 'The user wants a comparison. Follow "Compare" in the /company skill.' } : {};
+  return { event: 'start', ...compare, project: s.project.name, idea: s.project.idea, answers: s.project.answers, language: s.project.lang === 'ar' ? 'Arabic. Write everything the user reads in simple Arabic.' : 'English. Write everything the user reads in simple English.',
+    team: store.people().map((a) => ({ worker: a.id, name: a.name, job: a.title, building: s.companies[a.companyId]?.name, brief: a.brief, model: MODEL[a.llmModel] })), steps: s.plan.stories.map(({ id, title, owner, acceptance, files }) => ({ id, title, owner, acceptance, files })), rules, team_memory: store.memory(),
     next: 'Follow "Run the project" in the /company skill.' };
+}
+
+/** What Claude needs to write the plan before Start. */
+function brief(store) {
+  const { payload, extra = {} } = store.state.draft; const size = { small: 'The user wants the smallest team: one builder.', full: 'The user wants the full team that is ticked in the list.' }[extra.answers?.team];
+  return { event: 'plan', idea: extra.goal, answers: extra.answers, language: extra.lang === 'ar' ? 'Arabic' : 'English', people: (payload.agents || []).map((a) => ({ worker: a.id, name: a.name, job: a.title, model: MODEL[a.llmModel], suggested: a.enabled !== false })), ...(size ? { team_size: size } : {}), team_memory: store.memory(), next: 'Follow "Write the plan" in the /company skill.' };
 }
 
 const RUN = {
@@ -54,20 +64,23 @@ const RUN = {
   },
   async village_wait(a, signal) {
     const { store } = await open(); store.state.waiting = true; store.state.resting = false; store.changed('connection');
-    const got = await store.until(() => { if (store.state.phase === 'ready') return 'start'; return store.state.inbox.some((m) => !m.delivered && !store.state.agents[m.to]?.run) && 'mail'; }, WAIT, signal);
+    const got = await store.until(() => { if (store.state.phase === 'ready') return 'start'; if (store.state.draft?.status === 'asked') return 'plan'; return store.state.inbox.some((m) => !m.delivered && !store.state.agents[m.to]?.run) && 'mail'; }, WAIT, signal);
     store.state.waiting = false;
+    if (got === 'plan') { store.state.draft.status = 'reading'; store.changed('draft'); return brief(store); }
     if (got === 'start') { store.state.phase = 'running'; store.changed('plan:update'); return job(store); }
     if (got) return { event: 'message', text: words(store.take((m) => !store.state.agents[m.to]?.run), store) };
     store.changed('connection'); return { event: 'quiet', next: 'Nothing yet. Call village_wait again, at most twice in a row. After that, end your turn and tell the user to write "continue" here when they are ready.' };
   },
+  async village_propose(a) { const v = await open(); return { ok: true, people: v.store.propose(a), next: 'Call village_wait. The user looks at the plan now.' }; },
   async village_plan(a) { const v = await open(); return { steps: v.store.setPlan(a.steps || []).map((s) => `${s.id} (${s.owner}): ${s.title}`) }; },
-  async village_step(a) { const v = await open(); const s = v.store.step(a.id, a); return { ok: true, left: v.store.state.plan.stories.filter((x) => x.status !== 'done').map((x) => x.id), step: s.id }; },
+  async village_step(a) { const v = await open(); const s = await v.store.step(a.id, a); const o = v.store.state.agents[s.owner]; return { ok: true, ...(a.status === 'in_progress' && o?.last && !o.run ? { same_worker: `${o.name} already knows this project. Continue with them: SendMessage to "${o.last}". Do not start a new Agent.` } : {}), left: v.store.state.plan.stories.filter((x) => x.status !== 'done').map((x) => x.id), step: s.id }; },
   async village_ask(a, signal) {
     const { store } = await open(); const w = store.state.agents[a.worker] || store.lead(); const before = w?.status; if (w) store.touch(w.id, { status: 'blocked' });
     const answer = await store.ask({ kind: 'question', worker: w?.id, text: String(a.question).slice(0, 1000), options: (a.options || []).slice(0, 4).map((o) => ({ id: String(o).slice(0, 200), label: String(o).slice(0, 200) })) }, WAIT, signal);
     if (w) store.touch(w.id, { status: before }); return answer === null ? { answer: null, next: 'The user is away. Choose the safest option that can be changed later, go on, and tell them what you chose with village_say.' } : { answer };
   },
   async village_say(a) { const v = await open(); v.store.say(a.worker, a.text, a.to); return { ok: true }; },
+  async village_round(a) { const v = await open(); return { ok: true, round: v.store.round(a.round, a) }; },
   async village_remember(a) { const v = await open(); return { notes: v.store.remember(a.text).length }; },
   async village_result(a) { const v = await open(); v.store.finish(a); return { ok: true, next: 'Tell the user in one or two sentences that it is ready, then call village_wait so they can ask for changes.' }; },
 };

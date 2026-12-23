@@ -4,6 +4,8 @@
 - The people who use it may know nothing about code. Everything they read is short, in simple words, and in both English and Arabic (`public/village/words.js`, `public/site/site.js`, `README.md`). Change both languages together, and check the right to left layout.
 - No API keys, no sign in, no stored credentials. All AI work happens in the user's own Claude Code session on their own plan.
 - The village shows only what really happened. Never add made up numbers. Practice data lives only in `public/village/demo.js`.
+- Claude writes the plan before Start (`village_propose`), with the smallest team that does it well (`public/village/team.js`). Nothing is made before Start.
+- `server/village/risk.mjs` reads commands for Ask me first, `saves.mjs` keeps the save points for Undo in its own git store and never touches the project's git. The skill must work for any kind of project, not one engine or tool.
 - State is kept per project in `.company/`. The server in `server/village` answers only the user's own computer.
 - `server/office-server.mjs`, `mcp/company-mcp.mjs`, `platforms/` and `public/campus.html` are the older office for other apps. `AGENTS.md` describes them.
-- Run `npm test` before you finish.
+- Run `npm test` before you finish. After a change to the server, the hooks or the skill, also run `node tests/practice/real.mjs <new folder> --stand-in`: a whole practice project in the real Claude Code program, with a script instead of the model. Without `--stand-in` it uses the person's own plan, so ask first.

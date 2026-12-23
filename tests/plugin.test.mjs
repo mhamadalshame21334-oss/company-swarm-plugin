@@ -222,7 +222,7 @@ test('MCP stdio exposes all 12 tools; Remote HTTP /mcp & /sse enforce optional B
   } finally { mcpProc.kill(); await openSrv.close(); await authSrv.close(); fs.rmSync(dataDir, { recursive: true, force: true }); }
 });
 
-test('install.sh keeps other settings, gives other apps the older skill, and sets the old Claude copy aside', () => {
+test('install.sh keeps other settings, gives other apps the older skill, and sets the old Claude copy aside', { skip: process.platform === 'win32' && 'install.sh is for Mac and Linux' }, () => {
   const fakeHome = mkTempDir('company-install-all-'); const bin = path.join(fakeHome, 'bin'); const calls = path.join(fakeHome, 'calls.txt');
   try {
     fs.mkdirSync(path.join(fakeHome, '.gemini', 'config'), { recursive: true });

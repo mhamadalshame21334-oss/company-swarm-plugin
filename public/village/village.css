@@ -242,3 +242,13 @@ a.btn { text-decoration: none; color: inherit; } a { color: var(--walnut); }
   .tag b { font-size: 12px; padding: 4px 6px; } .tag q { max-width: 160px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* waiting for the plan, undo, receipt and comparison */
+.waits { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 9px; } .waits li { padding: 11px 13px; background: #fffaf0; border: 2px solid var(--line); border-radius: 7px; opacity: .55; }
+.waits .now { opacity: 1; border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); animation: waits 1.8s ease-in-out infinite; } .waits .done { opacity: 1; border-color: var(--moss); }
+@keyframes waits { 50% { background: #f7dfa4; } } @media (prefers-reduced-motion: reduce) { .waits .now { animation: none; } }
+.undo { width: 100%; margin-top: 8px; white-space: normal; border-color: var(--line); } .note .btn { margin-inline-start: 8px; }
+ul.plain { padding-inline-start: 20px; margin-bottom: 10px; font-size: 14px; } ul.plain li { margin-bottom: 3px; }
+.receipt { margin-top: 18px; padding: 2px 14px 12px; background: #fffaf0; border: 2px dashed var(--plank); border-radius: 7px; } .receipt .sums p { background: var(--paper); }
+.round { background: #fffaf0; border: 2px solid var(--line); border-radius: 7px; padding: 11px; font-size: 14px; } .round h4 { font: 400 21px/1.2 var(--head); margin-bottom: 6px; } .round .btn { margin-top: 9px; } .rounds { margin-bottom: 10px; }
+.asks.one { grid-template-columns: 1fr !important; } #panel .tip + .board { margin-top: 10px; }
+[dir="rtl"] .sign h1 { text-align: right; }
