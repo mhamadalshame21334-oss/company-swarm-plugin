@@ -57,6 +57,7 @@ export const LIFE = {
   seats: [],
   desks: [{ at: [520, 712], turn: 40 }, { at: [745, 676], turn: -40 }, { at: [640, 610], turn: 40 }, { at: [850, 600], turn: -40 }, { at: [1000, 640], turn: -50 }, { at: [700, 565], turn: -40 }, { at: [590, 575], turn: 40 }],
   rest: [{ at: [1058, 632], face: [980, 760], sit: 0.3, step: [1010, 660] }, { at: [1118, 640], face: [1040, 780], sit: 0.3, step: [1070, 680] }, { at: [560, 650], face: [420, 640], pose: 'drink', carry: 'cup' }, { at: [900, 660], face: [760, 760], pose: 'read', carry: 'book' }, { at: [800, 590], face: [700, 640], pose: 'read', carry: 'book' }],
+  door: [1010, 740], // where you go outside
   front: [[560, 725], [650, 722], [740, 718], [830, 712]], meet: [690, 668], screens: {},
   board: { on: [[958, 318], [1090, 318], [1090, 398], [958, 398]], k: 0.0093 }, wood: '#a06a3e',
 };

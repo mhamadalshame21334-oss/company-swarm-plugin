@@ -17,8 +17,8 @@ export function makeEye({ w = 1344, h = 756, f = 820, cx = 672, horizon = 250, h
   return { w, h, f, cx, horizon, height, kAt, spot, wallOf, on, v: new THREE.Vector4(f, cx, horizon, height), size: new THREE.Vector2(w, h) };
 }
 
-const shared = { tint: { value: new THREE.Color('#fff') }, night: { value: 0 }, glow: { value: 0 } };
-const GRADE = `uniform vec3 tint; uniform float night; uniform float glow;
+export const shared = { tint: { value: new THREE.Color('#fff') }, night: { value: 0 }, glow: { value: 0 } };
+export const GRADE = `uniform vec3 tint; uniform float night; uniform float glow;
   vec3 grade(vec3 c) { float warm = smoothstep(0.62, 0.95, c.r) * smoothstep(0.08, 0.42, c.r - c.b);
     return mix(mix(c, c * tint, night), c * (1.0 + 0.16 * glow), warm * mix(0.12, 0.85, night)); }`;
 
@@ -51,7 +51,7 @@ function painted(front, colour, grain, eye, { fold = null, plain = false } = {})
 }
 
 // Collects flat faces into one mesh. Corners run anticlockwise seen from the front.
-class Faces {
+export class Faces {
   constructor() { this.p = []; this.n = []; this.uv = []; this.s = []; }
   face(...c) {
     const n = new THREE.Vector3().subVectors(c[1], c[0]).cross(new THREE.Vector3().subVectors(c[2], c[0])).normalize();
@@ -148,13 +148,16 @@ export function cutout(map, rear = map) {
 }
 
 // Soft paint for round bodies: three tones of one colour, like the picture. shell: draws an ink line around a shape instead.
-export function paint(colour, { map = null, shell = 0 } = {}) {
+export function paint(colour, { map = null, shell = 0, tones = false } = {}) {
   return new THREE.ShaderMaterial({
-    side: shell ? THREE.BackSide : THREE.FrontSide, uniforms: { ...shared, base: { value: new THREE.Color().setStyle(colour, THREE.LinearSRGBColorSpace) }, map: { value: map }, shell: { value: shell } }, defines: { ...(map && { CLOTH: 1 }), ...(shell && { INK: 1 }) },
-    vertexShader: `varying vec3 n; varying vec2 u; varying vec3 p; uniform float shell;
-      void main() { u = uv; p = position; mat3 m = mat3(modelMatrix); n = normalize(m * (normal / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2])))); vec4 w = modelMatrix * vec4(position, 1.0); w.xyz += n * shell; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform vec3 base; uniform sampler2D map; varying vec3 n; varying vec2 u; varying vec3 p; ${GRADE}
+    side: shell ? THREE.BackSide : THREE.FrontSide, uniforms: { ...shared, base: { value: new THREE.Color().setStyle(colour, THREE.LinearSRGBColorSpace) }, map: { value: map }, shell: { value: shell } }, defines: { ...(map && { CLOTH: 1 }), ...(shell && { INK: 1 }), ...(tones && { TONES: 1 }) },
+    vertexShader: `attribute vec3 tone; varying vec3 t; varying vec3 n; varying vec2 u; varying vec3 p; uniform float shell;
+      void main() { t = tone; u = uv; p = position; mat3 m = mat3(modelMatrix); n = normalize(m * (normal / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2])))); vec4 w = modelMatrix * vec4(position, 1.0); w.xyz += n * shell; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform vec3 base; uniform sampler2D map; varying vec3 t; varying vec3 n; varying vec2 u; varying vec3 p; ${GRADE}
       void main() { vec3 c = base;
+        #ifdef TONES
+        c *= t;
+        #endif
         #ifdef CLOTH
         c *= texture2D(map, u).rgb;
         #endif

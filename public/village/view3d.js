@@ -1,7 +1,7 @@
 // Looks into a real 3D room: turn around it, rise, zoom in, follow a person. The people in it walk, sit down and work.
 import * as THREE from 'three';
 import { makeAir } from './air.js';
-import { Dweller, Living, facing, makeWays } from './life.js';
+import { Dweller, Living, Walker, facing, makeWays } from './life.js';
 import { makePerson, makeDesk, makeLaptop } from './people.js';
 import { buildRoom, lamps, paint, setLight, texture } from './room.js';
 import { glass, makeScreen } from './screens.js';
@@ -19,6 +19,8 @@ export function createRoomView(canvas) {
   const now = { ...REST, at: MID.clone(), x: 0, y: 0 }; const goal = { ...REST }; const lean = { x: 0, y: 0, tx: 0, ty: 0 };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let clock = 0; let cw = 1; let ch = 1; let size = 1;
 
+  const steer = { x: 0, y: 0, run: false }; let me = null; let along = false; let zoomed = 1; let leave = null; let armed = false; // you, in this room. along: the camera walks with you
+
   // ---------- the room, its ways and its screens ----------
   async function ready(name) {
     const r = await buildRoom(name); const { life, stand, eye: { kAt, spot, on, height } } = r.userData; const P = ([x, y], h = 0) => on(x, y, h);
@@ -27,7 +29,7 @@ export function createRoomView(canvas) {
     const desk = (d) => { const p = P(d.at); const yaw = rad(d.turn); return { made: true, desk: p, yaw, pos: new THREE.Vector3(p.x - Math.sin(yaw) * 0.42, 0, p.z - Math.cos(yaw) * 0.42), sit: 0.34, pose: 'type' }; };
     r.userData.seats = [...life.seats.map(seat), ...life.desks.map(desk)];
     r.userData.rest = life.rest.map((s) => ({ ...s, shared: true, pos: P(s.at), yaw: facing(P(s.at), P(s.face)), pose: s.pose || 'sit' }));
-    r.userData.front = life.front.map((p) => P(p)); r.userData.meet = P(life.meet); r.userData.floor = floor; r.userData.stand = stand;
+    r.userData.front = life.front.map((p) => P(p)); r.userData.door = P(life.door); r.userData.meet = P(life.meet); r.userData.floor = floor; r.userData.stand = stand;
     r.userData.shadows = new Map(); const screens = (r.userData.screens = {}); const from = new THREE.Vector3(0, height, 0);
     for (const [id, s] of Object.entries(life.screens || {})) { // glass on a painted monitor, a little in front of it
       const k = s.k || kAt(s.y, s.h); const c = s.on.map(([x, y]) => { const p = spot(x, y, k); return p.addScaledVector(from.clone().sub(p).normalize(), s.out); });
@@ -46,7 +48,7 @@ export function createRoomView(canvas) {
 
   const shade = new THREE.MeshBasicMaterial({ color: '#2a1608', transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); const disc = new THREE.CircleGeometry(0.2, 24).rotateX(-Math.PI / 2);
 
-  async function open(name, team, casting, villagers) {
+  async function open(name, team, casting, villagers, myLook) {
     if (!rooms.has(name)) rooms.set(name, ready(name)); const next = await rooms.get(name); const { userData: u } = next;
     const jobs = team.map((t) => ({ id: t.id, look: casting[t.id] || 'x-office-front' })); const taken = new Set(jobs.map((j) => j.look));
     if (villagers) u.people.forEach((_, i) => { if (!taken.has(`${name}-${i}`) && jobs.length < 7) jobs.push({ id: `villager:${name}:${i}`, look: `${name}-${i}`, free: true }); });
@@ -77,6 +79,8 @@ export function createRoomView(canvas) {
       }
       a.d.room = living;
     }
+    if (myLook && me?.art !== myLook) { const old = me; const body = await makePerson(myLook); me = { art: myLook, body, high: body.high, w: old?.w || new Walker(body), shadow: new THREE.Mesh(disc, shade) }; me.w.body = body; if (old) { world.remove(old.body.group, old.shadow); old.body.drop(); } world.add(body.group, me.shadow); }
+    if (me && !same) { u.exit ||= ways.nearest(u.door); const inward = facing(u.exit, u.meet); me.w.put(u.exit, inward); along = false; armed = false; zoomed = 1; mat.position.set(u.exit.x, 0.012, u.exit.z); }
     living.people = cast.map((a) => a.d); actors = cast; people = Object.fromEntries(actors.map((a) => [a.id, a])); act(work);
     actors.forEach((a) => move(a, 0.001, 0, true)); if (focus && !people[focus]) focus = null;
   }
@@ -97,20 +101,21 @@ export function createRoomView(canvas) {
   }
 
   function resize() { cw = canvas.clientWidth || 1; ch = canvas.clientHeight || 1; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(cw, ch, false); size = cw < ch ? (ch / eye.h) * 0.74 : Math.max(cw / eye.w, ch / eye.h); }
+  const mat = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.27, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd25a', transparent: true, opacity: 0.75, depthWrite: false })); world.add(mat); // the way out
   const want = new THREE.Vector3();
   function aim(dt, instant) {
-    const k = instant || calm ? 1 : 1 - Math.exp(-dt * 5); const f = focus && people[focus];
+    const k = instant || calm ? 1 : 1 - Math.exp(-dt * 5); const f = (focus && people[focus]) || (along && me ? { d: { pos: me.w.pos, seat: 0 }, high: me.high, you: true } : null);
     lean.x += (lean.tx - lean.x) * Math.min(1, dt * 3); lean.y += (lean.ty - lean.y) * Math.min(1, dt * 3);
     want.copy(MID); if (f) want.copy(f.d.pos).setY((f.d.seat ? f.d.seat * 0.5 : 0) + f.high * 0.5);
     else { const closer = clamp((REST.far - goal.far) / REST.far, 0, 1); want.y += closer * 0.2; }
-    now.at.lerp(want, k); now.turn += (goal.turn - now.turn) * k; now.high += ((f ? now.at.y + (0.55 * eye.f) / 820 + (goal.high - REST.high) * 0.5 : goal.high) - now.high) * k; now.far += ((f ? ((cw < ch ? 4.4 : 3.3) * eye.f) / 820 : goal.far) - now.far) * k;
+    now.at.lerp(want, k); now.turn += (goal.turn - now.turn) * k; now.high += ((f ? now.at.y + (0.55 * eye.f) / 820 + (goal.high - REST.high) * 0.5 + (f.you ? 0.55 : 0) : goal.high) - now.high) * k; now.far += ((f ? Math.min(REST.far * 1.1, ((cw < ch ? 4.4 : 3.3) * (f.you ? 1.5 * zoomed : 1) * eye.f) / 820) : goal.far) - now.far) * k;
     const sway = calm ? 0 : Math.sin(clock * 0.21) * 1.3; const turn = rad(now.turn + sway + lean.x * 2.2);
     const high = now.high + lean.y * 0.12;
     camera.position.set(now.at.x + Math.sin(turn) * now.far, high, now.at.z + Math.cos(turn) * now.far); camera.rotation.set(0, turn, 0); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     // Like the painter, keep upright lines upright: slide the picture instead of tilting the head
     const F = eye.f * size; const gx = f ? ((pad.left || 0) - (pad.right || 0)) / 2 : 0; const gy = f ? ((pad.top || 0) - (pad.bottom || 0)) / 2 : (cw < ch ? 24 : room?.userData.life.lift ?? -30) * size; // on wide screens a little higher, so the buttons below do not hide the people
     now.x += (gx - now.x) * k; now.y += (gy - now.y) * k;
-    const horizon = ch / 2 + now.y - (F * (high - now.at.y)) / now.far; const n = Math.max(0.25, now.far * 0.1); const z = now.far * 1.6 + 60; const m = camera.projectionMatrix.elements;
+    lastTurn = turn; const horizon = ch / 2 + now.y - (F * (high - now.at.y)) / now.far; const n = Math.max(0.25, now.far * 0.1); const z = now.far * 1.6 + 60; const m = camera.projectionMatrix.elements;
     m.fill(0); m[0] = (2 * F) / cw; m[5] = (2 * F) / ch; m[8] = -(2 * now.x) / cw; m[9] = -(1 - (2 * horizon) / ch); m[10] = -(z + n) / (z - n); m[11] = -1; m[14] = (-2 * z * n) / (z - n);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); return turn;
   }
@@ -125,14 +130,21 @@ export function createRoomView(canvas) {
     body.move(dt, clock + a.id.length * 1.7, { speed: d.speed, seat, busy: d.busy, turn: THREE.MathUtils.radToDeg(look), calm, quick });
   }
 
+  let lastTurn = 0;
+  function walkMe(dt) {
+    if (!me || !living) return; const u = room.userData; if (me.w.step(dt, steer, lastTurn, living.ways, 1.75) && me.w.by) { along = true; if (focus) focus = null; } if (me.w.by) me.w.apart(actors.map((a) => a.d.pos), 0.4, living.ways);
+    if (me.w.by) goal.turn = clamp(goal.turn - steer.x * dt * 16, -sides, sides); // the view leans the way you go
+    const p = me.w.pos; me.body.group.position.set(p.x, 0, p.z); me.body.group.rotation.y = me.w.yaw; me.shadow.position.set(p.x, 0.006, p.z); me.body.pose = 'stand'; me.body.move(dt, me.w.clock * 1.12, { speed: me.w.speed, calm });
+    const d = p.distanceTo(u.exit); if (!armed && d > 0.8) armed = true; if (armed && d < 0.28 && !me.w.way.length) { armed = false; me.w.stop(); leave?.(); } mat.material.opacity = 0.55 + 0.25 * Math.sin(clock * 3);
+  }
   let last = 0;
   function frame(time, instant) { // time in milliseconds, as the browser gives it
     const dt = instant ? 0.016 : clamp((time - last) / 1000 || 0.016, 0, 0.05); last = time;
     if (!room) return; clock += dt; living.clock = clock; lamps.value = calm ? 0.5 : 0.5 + 0.3 * Math.sin(clock * 5.3) * Math.sin(clock * 2.1);
-    aim(dt, instant); actors.forEach((a) => move(a, dt, 0, false));
+    walkMe(dt); aim(dt, instant); actors.forEach((a) => move(a, dt, 0, false));
     if (clock > boardAt) turnBoard(false); actors.forEach((a) => a.screen?.tick(dt, clock)); room.userData.board?.tick(dt, clock); for (const s of Object.values(room.userData.screens)) if (!actors.some((a) => a.screen?.map === s.map)) { s.show(null); s.tick(dt, clock); }
     const f = focus && people[focus]; const near = f && seen(f.d.pos); // nobody stands in the way of the person you talk to
-    actors.forEach((a) => { const p = f && a !== f ? seen(a.d.pos) : null; const show = !p || p.depth > near.depth - 0.1 || Math.abs(p.x - near.x) > (0.9 * eye.f * size) / p.depth / 1.6; a.body.group.visible = show; a.shadow.visible = show && !a.d.seat; });
+    actors.forEach((a) => { const p = f && a !== f ? seen(a.d.pos) : null; const show = !p || p.depth > near.depth - 0.1 || Math.abs(p.x - near.x) > (0.9 * eye.f * size) / p.depth / 1.6; a.body.group.visible = show; if (f && me && a === f) me.body.group.visible = me.shadow.visible = f.d.pos.distanceTo(me.w.pos) > 0.5; a.shadow.visible = show && !a.d.seat; });
     if (!calm || instant) room.userData.air.move(clock, eye.f * size * renderer.getPixelRatio());
     renderer.setClearColor(back, 1); renderer.render(world, camera);
   }
@@ -141,17 +153,24 @@ export function createRoomView(canvas) {
   const v = new THREE.Vector3(); const ray = new THREE.Raycaster(); const tall = (a) => a.high + (a.d.seat ? a.d.seat + 0.045 - 0.34 : 0);
   const seen = (p, y = 0) => { v.copy(p); v.y += y; v.applyMatrix4(camera.matrixWorldInverse); const depth = -v.z; v.applyMatrix4(camera.projectionMatrix); return { x: ((v.x + 1) / 2) * cw, y: ((1 - v.y) / 2) * ch, depth }; };
   return {
-    open, resize, frame, act,
+    open, resize, frame, act, steer, leave: (f) => { leave = f; },
+    /** What you could do from here: talk to somebody, or go outside. */
+    near() { if (!me || !room) return null; const p = me.w.pos; let best = null; for (const a of actors) { const d = a.d.pos.distanceTo(p); if (d < 0.95 && (!best || d < best.d)) best = { k: 'who', id: a.id, d }; } const d = p.distanceTo(room.userData.exit); return best || (d < 0.95 ? { k: 'out', d } : null); },
+    signs() { if (!me || !room) return []; const p = seen(room.userData.exit, 0.02); return [{ id: 'out', kind: 'out', ...p, away: 0, show: me.w.pos.distanceTo(room.userData.exit) > 0.95 && p.depth > 0.3 && p.x > -60 && p.x < cw + 60 }]; },
+    /** Walk to a point on the floor. */
+    walk(x, y) { if (!me || !living) return false; v.set((x / cw) * 2 - 1, 1 - (y / ch) * 2, 0.5).applyMatrix4(camera.projectionMatrixInverse).applyMatrix4(camera.matrixWorld).sub(camera.position); if (v.y > -1e-4) return false; const t = -camera.position.y / v.y; const p = new THREE.Vector3(camera.position.x + v.x * t, 0, camera.position.z + v.z * t); const q = living.ways.nearest(p); if (q.distanceTo(p) > 1.2) return false; me.w.go(living.ways, q); return true; },
+    walkTo() { me.w.go(living.ways, room.userData.exit, () => { armed = false; leave?.(); }); return true; },
     ids: () => actors.map((a) => a.id), artOf: (id) => people[id]?.art,
-    head(id) { const a = people[id]; if (!a || !a.body.group.visible) return null; const p = seen(a.body.group.position, tall(a) + 0.03); return p.depth > 0.3 ? p : null; },
+    head(id) { if (id === 'me') { if (!me) return null; const p = seen(me.w.pos, me.high + 0.03); return p.depth > 0.3 ? p : null; } const a = people[id]; if (!a || !a.body.group.visible) return null; const p = seen(a.body.group.position, tall(a) + 0.03); return p.depth > 0.3 ? p : null; },
     pick(x, y) {
       let best = null;
       for (const a of actors) { const t = seen(a.body.group.position, tall(a)); const f = seen(a.body.group.position); const half = ((f.y - t.y) * 0.5) / tall(a) / 2; if (a.body.group.visible && f.depth > 0.3 && y > t.y && y < f.y && Math.abs(x - f.x) < half && (!best || f.depth < best.depth)) best = { id: a.id, depth: f.depth }; }
+      if (me) { const t = seen(me.w.pos, me.high); const f = seen(me.w.pos); if (y > t.y && y < f.y && Math.abs(x - f.x) < ((f.y - t.y) * 0.5) / me.high / 2 && (!best || f.depth < best.depth)) return 'me'; }
       if (best) return best.id;
       const b = room?.userData.boardGlass; if (b && boardId) { v.set((x / cw) * 2 - 1, 1 - (y / ch) * 2, 0.5).applyMatrix4(camera.projectionMatrixInverse).applyMatrix4(camera.matrixWorld); ray.set(camera.position, v.sub(camera.position).normalize()); if (ray.intersectObject(b).length) return `screen:${boardId}`; }
       return null;
     },
-    ring(id) { actors.forEach((a) => a.body.ring(a.id === id)); },
+    ring(id) { actors.forEach((a) => a.body.ring(a.id === id)); me?.body.ring(id === 'me'); },
     focus(id, space) { focus = id; pad = space || {}; if (id && people[id]) people[id].hop = 1; turnBoard(true); },
     hop(id) { if (people[id]) people[id].hop = 1; },
     /** Someone walks over to a teammate. carry: what they bring. */
@@ -160,8 +179,8 @@ export function createRoomView(canvas) {
     look(x, y) { lean.tx = clamp(x, -1, 1); lean.ty = clamp(y, -1, 1); },
     drag(dx, dy) { goal.turn = clamp(goal.turn - dx * 0.16, -sides, sides); goal.high = clamp(goal.high + (dy * 0.012 * REST.far) / 8.2, Math.min(1.1, REST.high), REST.high + (2.4 * REST.far) / 8.2); },
     turn(d) { goal.turn = clamp(goal.turn + d, -sides, sides); },
-    zoom(by) { goal.far = clamp(goal.far * by, REST.far * 0.37, REST.far * 1.17); },
-    rest() { Object.assign(goal, REST); },
-    renderer, light: setLight, debug: () => ({ living, people }),
+    zoom(by) { if (along && !focus) { zoomed = clamp(zoomed * by, 0.55, 2.4); if (zoomed >= 2.3 && by > 1) { along = false; zoomed = 1; } return; } goal.far = clamp(goal.far * by, REST.far * 0.37, REST.far * 1.17); },
+    rest() { Object.assign(goal, REST); along = false; zoomed = 1; },
+    renderer, light: setLight, debug: () => ({ living, people, me, room }),
   };
 }

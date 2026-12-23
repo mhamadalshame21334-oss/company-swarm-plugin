@@ -2,7 +2,7 @@
 
 Write your idea, and a small village of AI workers plans it, designs it, builds it and checks it while you watch. It runs inside **Claude Code**, on **your own Claude plan**. There is no API key.
 
-![The main office: workers at their desks, each with a sign that says what they are doing](public/site/office.webp)
+![The village: you stand on the square, with the office, the bakery and the greenhouse around the fountain](public/site/village.webp)
 
 [العربية في الأسفل](#قرية-الشركة)
 
@@ -33,13 +33,19 @@ Write your idea, and a small village of AI workers plans it, designs it, builds 
 
 1. Press **New project**, write your idea in your own words and answer a few easy questions. Or start with a ready made team.
 2. Look at the plan. Change the people, the steps or the spending limit, then press **Start**. Nothing starts before that.
-3. Watch the team work, or go away. Keep the Claude Code window open.
+3. Walk to a building and go in to see that team at work, or go away and come back. Keep the Claude Code window open.
 4. Answer the cards. The team asks before it does the things you chose, such as deleting files or sending something online.
 5. Look at the result in the village and write what you want to change.
 
+## Walk around
+
+- **Computer:** W A S D or the arrow keys, or click where you want to go. Hold Shift to run. Press E to talk to someone or open a door. Drag to look around.
+- **Phone:** use the round stick, or tap where you want to go.
+- The small picture of you at the bottom changes how you look. The pictures at the side take you straight to a building.
+
 ## What is in the village
 
-- **Real 3D places:** the square, the main office, the bakery (design), the greenhouse (games), the station (video) and the observatory. Only the ones your project needs are open.
+- **Real 3D places you can walk through:** the square, the main office, the bakery (design), the greenhouse (games), the station (video) and the observatory. Only the ones your project needs are open.
 - **Real work on the screens:** each worker's screen shows the file or command they are really using.
 - **Ask me first:** you choose what needs your yes.
 - **Spending limit:** see how much of your plan is used by person and by building, and where the team must stop.
@@ -115,9 +121,15 @@ claude
 
 1. اضغط على **مشروع جديد**، واكتب فكرتك بكلماتك وأجب عن أسئلة سهلة. أو ابدأ بفريق جاهز.
 2. راجع الخطة، وغيّر الأشخاص أو الخطوات أو حد الاستخدام، ثم اضغط **ابدأ**. لا يبدأ شيء قبل ذلك.
-3. شاهد الفريق يعمل، أو اذهب وارجع. اترك نافذة Claude Code مفتوحة.
+3. امشِ إلى أي مبنى وادخله لترى فريقه يعمل، أو اذهب وارجع. اترك نافذة Claude Code مفتوحة.
 4. أجب عن البطاقات. يسألك الفريق قبل الأشياء التي اخترتها، مثل حذف الملفات أو إرسال شيء إلى الإنترنت.
 5. شاهد النتيجة في القرية واكتب ما تريد تغييره.
+
+## تجوّل في القرية
+
+- **على الكمبيوتر:** المفاتيح W A S D أو الأسهم، أو انقر حيث تريد الذهاب. اضغط Shift مطولاً لتركض، وE لتتحدث مع شخص أو تفتح باباً. اسحب لتنظر حولك.
+- **على الهاتف:** استخدم العصا الدائرية أو المس المكان الذي تريده.
+- صورتك الصغيرة في الأسفل تغيّر شكلك، والصور على الجانب تنقلك مباشرة إلى أي مبنى.
 
 ## إذا لم يعمل شيء ما
 

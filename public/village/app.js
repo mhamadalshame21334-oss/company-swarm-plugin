@@ -2,14 +2,14 @@
 import { GRILL_QUESTIONS, recommendStaffing } from '../js/staffing-advisor.js';
 import { OfficeAudioEngine } from '../js/audio-engine.js';
 import { connect } from './link.js';
-import { createRoomView } from './view3d.js';
+import { createStage } from './stage.js';
 import { WORDS, BUILDINGS, JOBS, TITLES, NAMES, STEPS, READY } from './words.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(`village_${k}`)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(`village_${k}`, JSON.stringify(v)); } catch { /* private window */ } } };
 
-const HOME = 'home';
+const HOME = 'home'; const START = 'start'; // START is the cottage where a new project begins
 const PLACE = { loft_hq: 'office', bakery_cafe: 'bakery', greenhouse: 'green', train_station: 'station', observatory: 'tower', studio_cottage: 'cottage' };
 // Who looks like whom. The first number is the person in that painting.
 const LOOKS = {
@@ -19,6 +19,7 @@ const LOOKS = {
 };
 // People that stand free of their painting, so they can work anywhere
 const FREE = ['x-office-front', 'x-baker-front', 'x-botanist-front', 'office-3', 'office-4', 'bakery-0', 'bakery-3', 'green-0', 'green-3', 'station-0', 'station-1', 'station-2', 'station-3'];
+const WEAR = [...FREE, 'office-0', 'office-1', 'office-2', 'green-1', 'green-2', 'station-4', 'station-5', 'tower-0', 'tower-1', 'tower-2'];
 const TIERS = { quick: 'haiku', balanced: 'sonnet', strong: 'opus' };
 const tierOf = (m = '') => (/carbon|opus/i.test(m) ? 'strong' : /neon|sonnet/i.test(m) ? 'balanced' : 'quick');
 const STATUS = ['working', 'war_room', 'waiting', 'idle', 'blocked', 'done'];
@@ -28,7 +29,7 @@ const COLS = ['backlog', 'in_progress', 'qa', 'done'];
 let lang = store.get('lang', (navigator.language || '').startsWith('ar') ? 'ar' : 'en');
 let w = WORDS[lang];
 let snap = null; let link = null; let lost = false; let away = null; let scene = null; let painted = {};
-let place = 'main-hq'; let open = null; let chosen = null; let tab = 'chat'; let soundOn = false;
+let place = 'main-hq'; let mine = store.get('me', 'x-botanist-front'); let open = null; let chosen = null; let tab = 'chat'; let soundOn = false;
 let draft = null; let hire = null; let picked = new Set(); let sure = null; let shown = null; let ring = null;
 const looks = store.get('looks', {}); const bubbles = new Map(); const sound = new OfficeAudioEngine();
 
@@ -82,31 +83,34 @@ function dress() {
 const face = (art, cls = '') => `<i class="face ${cls}" style="background-image:url(./art/${esc(art)}.webp)"></i>`;
 const faceOf = (a, cls) => face(cast[a.id] || 'x-office-front', cls);
 
-function crowd() {
-  if (place !== HOME) return staff(place);
-  return companies().map((c) => staff(c.id).find((a) => cast[a.id] && !fixed(cast[a.id]))).filter(Boolean).slice(0, 5);
-}
+const RESTING = ['idle', 'waiting', 'done'];
+const crowd = () => (place === HOME ? agents().filter((a) => RESTING.includes(statusOf(a))).slice(0, 8) : staff(place)); // people at work are in their building, people on a break walk around the village
 const paintingNow = () => (place === HOME ? 'cottage' : artOfPlace(snap.companies[place]));
+function village() { // what stands outdoors: the open buildings, the cottage where a new project starts, and who is out for a walk
+  const used = new Set([mine]); const people = crowd().map((a) => { used.add(cast[a.id]); return { id: a.id, look: cast[a.id] }; });
+  for (const look of ['green-2', 'station-2', 'bakery-0', 'tower-2', 'office-1', 'green-3', 'station-4', 'bakery-3']) if (people.length < 6 && !used.has(look)) people.push({ id: `villager:${look.replace(/-(?=\d+$)/, ':')}`, look, free: true });
+  return { houses: [...companies().map((c) => ({ id: c.id, plot: c.plotIndex, art: artOfPlace(c) })), { id: START, plot: 'home', art: 'cottage' }], people, look: mine };
+}
 let visit = 0;
 async function enter(id, quick) {
-  if (id !== HOME && !snap.companies[id]) id = HOME;
-  const moved = id !== place; place = id; dress();
-  const key = JSON.stringify([id, crowd().map((a) => [a.id, cast[a.id]])]);
+  if (id === START) { show('project'); return; } if (id !== HOME && !snap.companies[id]) id = HOME;
+  const moved = id !== place; const before = place; place = id; dress();
+  const key = JSON.stringify([id, mine, crowd().map((a) => [a.id, cast[a.id]]), id === HOME && companies().map((c) => [c.id, c.plotIndex])]);
   paintPlaces();
   if (key === shown) return;
-  shown = key; const mine = ++visit; const canvas = $('scene');
+  shown = key; const turn = ++visit; const canvas = $('scene');
   canvas.setAttribute('aria-label', place === HOME ? w.square : companyName(snap.companies[place]));
   if (!scene) { canvas.style.backgroundImage = `url(./art/${paintingNow()}.webp)`; paintTags(); return; }
-  if (moved && !quick) { canvas.classList.add('shut'); await new Promise((r) => { setTimeout(r, 330); }); if (mine !== visit) return; }
-  const team = crowd().map((a) => ({ id: a.id })); await scene.open(paintingNow(), team, cast, team.length < 4);
-  if (mine !== visit) return;
-  moods(); paintTags(); paintTurn(); canvas.classList.remove('shut');
+  if (moved && !quick) { canvas.classList.add('shut'); await new Promise((r) => { setTimeout(r, 330); }); if (turn !== visit) return; }
+  if (id === HOME) await scene.out(village(), before); else { const team = crowd().map((a) => ({ id: a.id })); await scene.open(paintingNow(), team, cast, team.length < 4, mine); }
+  if (turn !== visit) return;
+  moods(); paintTags(); paintTurn(); paintDock(); canvas.classList.remove('shut');
 }
-const moods = () => scene?.act(Object.fromEntries(agents().map((a) => [a.id, { status: statusOf(a), k: a.act?.k, name: nameOf(a), doing: busyWith(a), title: a.screenTitle || a.activeFile, lines: a.screenLines || [], dir: w.dir }])));
+const moods = () => { scene?.working(companies().filter((c) => staff(c.id).some((a) => statusOf(a) === 'working')).map((c) => c.id)); scene?.act(Object.fromEntries(agents().map((a) => [a.id, { status: statusOf(a), k: a.act?.k, name: nameOf(a), doing: busyWith(a), title: a.screenTitle || a.activeFile, lines: a.screenLines || [], dir: w.dir }]))); };
 
 function paintTurn() {
   const el = $('turn'); el.hidden = !scene; if (el.hidden) return;
-  el.innerHTML = [['left', 'left'], ['right', 'right'], ['in', 'plus'], ['out', 'minus'], ['rest', 'home']].map(([k, i]) => `<button class="x" data-act="look-${k}" aria-label="${w.view[k]}" title="${w.view[k]}">${icon(i)}</button>`).join('');
+  el.innerHTML = [['left', 'left'], ['right', 'right'], ['in', 'plus'], ['out', 'minus'], ['rest', 'home']].map(([k, i]) => `<button class="x" data-act="look-${k}" aria-label="${w.view[k]}" title="${w.view[k]}">${icon(i)}</button>`).join('') + `<button class="x you" data-act="dock" data-id="you" aria-label="${w.walk.you}" title="${w.walk.you}">${face(mine)}</button>`;
 }
 let tagNodes = [];
 function paintTags() {
@@ -115,13 +119,19 @@ function paintTags() {
     const say = bubbles.get(a.id);
     return `<button class="tag ${a.id === chosen ? 'on' : ''}" data-tag="${esc(a.id)}" data-act="who" data-id="${esc(a.id)}">${say ? `<q>${esc(say)}</q>` : ''}<b><i class="dot ${statusOf(a)}"></i>${esc(nameOf(a))}${doingOf(a) && place !== HOME ? `<small>${esc(doingOf(a))}</small>` : ''}</b></button>`;
   }).join('') + (ring?.startsWith('villager') ? `<span class="tag" data-tag="${esc(ring)}"><b>${esc(w.villager)}</b></span>` : '');
+  if (scene) $('tags').insertAdjacentHTML('beforeend', scene.signs().map((s) => { const [text, more, cls] = signText(s); return `<button class="tag door ${cls || ''}" data-sign="${esc(s.id)}" data-act="walk-to" data-id="${esc(s.id)}"><b>${esc(text)}${more ? `<small>${esc(more)}</small>` : ''}</b></button>`; }).join(''));
   tagNodes = [...$('tags').children]; placeTags();
 }
 
+function signText(s) { // the words on a sign over a door
+  if (s.kind === 'out') return [w.walk.out]; if (s.kind === 'board') return [w.walk.board]; if (s.kind === 'plot') return [w.walk.plot]; if (s.id === START) return [w.walk.start];
+  const team = staff(s.id); const ask = team.filter((a) => statusOf(a) === 'blocked').length; const busy = team.filter((a) => statusOf(a) === 'working').length; return [companyName(snap.companies[s.id]), ask ? w.walk.needs(ask) : busy ? w.walk.busy(busy) : '', ask ? 'ask' : ''];
+}
 function placeTags() {
-  const signs = [];
+  const signs = []; const doors = Object.fromEntries(scene.signs().map((s) => [s.id, s]));
   for (const n of tagNodes) {
-    const p = scene.head(n.dataset.tag);
+    const door = doors[n.dataset.sign]; const p = n.dataset.sign ? door?.show && door : scene.head(n.dataset.tag);
+    if (door) n.classList.toggle('far', door.away > 19);
     n.hidden = !p;
     if (p) signs.push({ n, x: p.x, y: p.y, w: n.offsetWidth, h: n.offsetHeight });
   }
@@ -134,6 +144,25 @@ function placeTags() {
 function speak(id, text) {
   bubbles.set(id, text); scene?.hop(id); paintTags();
   setTimeout(() => { if (bubbles.get(id) === text) { bubbles.delete(id); paintTags(); } }, 5200);
+}
+// ---------- walking ----------
+let prompt = null;
+const DO = { who: (id) => (id.startsWith('villager') ? ACTS.villager(lookIn(id)) : meet(id)), door: (id) => goIn(id), out: () => goOut(), board: () => show('plan'), plot: () => show('build') };
+const lookIn = (id) => id.split(':').slice(1).join('-');
+const goIn = (id) => { if (open !== null) show(null); enter(id); };
+const goOut = () => { if (open !== null) show(null); enter(HOME); };
+function offer() { // the button for what is right next to you
+  const el = $('prompt'); const n = open === null && !document.querySelector('#scene.shut') ? scene.near() : null; const key = n && `${n.k}|${n.id}|${lang}`; if (key === prompt) return; prompt = key; el.hidden = !n; if (!n) return;
+  const who = snap.agents[n.id]; const text = n.k === 'who' ? w.walk.talk(who ? nameOf(who) : w.villager) : n.k === 'door' ? (n.id === START ? w.walk.start : w.walk.go(companyName(snap.companies[n.id]))) : { out: w.walk.out, board: w.walk.readBoard, plot: w.walk.plot }[n.k];
+  el.innerHTML = `<kbd>E</kbd>${esc(text)}`; el.dataset.id = n.k;
+}
+const KEYS = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] }; const held = new Set(); // places on the keyboard, so it works in every language
+const push = () => { let x = 0; let y = 0; for (const k of held) if (KEYS[k]) { x += KEYS[k][0]; y += KEYS[k][1]; } scene?.steer(x, y, held.has('ShiftLeft') || held.has('ShiftRight')); };
+const typing = (e) => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey;
+function watchStick() { // a stick for the thumb, on touch screens
+  const s = $('stick'); const knob = s.firstElementChild; let id = null; const set = (x, y) => { knob.style.transform = `translate(${x * 34}px, ${-y * 34}px)`; scene.steer(x, y, Math.hypot(x, y) > 0.96); };
+  s.addEventListener('pointerdown', (e) => { id = e.pointerId; s.setPointerCapture(id); s.dispatchEvent(new PointerEvent('pointermove', e)); }); s.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const b = s.getBoundingClientRect(); let x = (e.clientX - b.left - b.width / 2) / 42; let y = -(e.clientY - b.top - b.height / 2) / 42; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } set(x, y); });
+  for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, () => { id = null; set(0, 0); });
 }
 let toastTimer;
 function toast(text) { const t = $('toast'); t.textContent = text; t.classList.add('up'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('up'), 3400); }
@@ -187,7 +216,7 @@ const icon = (n) => `<svg viewBox="0 0 9 9" aria-hidden="true"><path d="${PIX[n]
 
 function paintPlaces() {
   $('places').innerHTML = [{ id: HOME }, ...companies()].map((c) => {
-    const art = c.id === HOME ? 'cottage' : artOfPlace(c); const label = c.id === HOME ? w.square : companyName(c);
+    const art = c.id === HOME ? 'i-village' : artOfPlace(c); const label = c.id === HOME ? w.square : companyName(c);
     return `<button data-act="enter" data-id="${esc(c.id)}" class="${place === c.id ? 'on' : ''}" ${place === c.id ? 'aria-current="page"' : ''}><img src="./art/${art}.webp" alt=""><span>${esc(label)}</span>${c.id === HOME ? '' : `<em>${staff(c.id).length}</em>`}</button>`;
   }).join('');
 }
@@ -235,6 +264,7 @@ const PANELS = {
     return { title: w.teamTitle, hint: w.teamHint(agents().length, snap.maxWorkers || 20), body: companies().map((c) => `<h3 class="group"><img src="./art/${artOfPlace(c)}.webp" alt="">${esc(companyName(c))}</h3>${staff(c.id).map((a) => `<div class="row"><input type="checkbox" data-act="pick" data-id="${esc(a.id)}" aria-label="${w.select} ${esc(nameOf(a))}" ${picked.has(a.id) ? 'checked' : ''}><button class="person" data-act="who" data-id="${esc(a.id)}">${faceOf(a)}<span><b>${esc(nameOf(a))}</b><small>${esc(jobOf(a))}</small></span><em class="state ${statusOf(a)}">${w.status[statusOf(a)]}</em></button></div>`).join('') || `<p class="none">${w.empty}</p>`}`).join(''),
       foot: `${picked.size ? `<button class="btn bad" data-act="fire-many">${sure === 'many' ? w.sure : w.letGoMany(picked.size)}</button>` : ''}<button class="btn plain" data-act="save-team">${w.saveTeam}</button><span class="push"></span><button class="btn go" data-act="dock" data-id="hire">${w.hireTitle}</button>` };
   },
+  you() { return { title: w.walk.you, hint: w.walk.youHint, body: `<div class="faces all">${WEAR.map((x) => `<button data-act="me" data-id="${x}" aria-pressed="${mine === x}" aria-label="${w.looks}">${face(x)}</button>`).join('')}</div><h3 class="group">${w.walk.how}</h3><ul class="keys">${w.walk.keys.map(([k, t]) => `<li><span dir="ltr">${k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('')}</span>${t}</li>`).join('')}</ul><p class="tip">${w.walk.touch}</p>` }; },
   hire() {
     hire ||= { look: null };
     const free = [...new Set([hire.look, ...FREE].filter(Boolean))];
@@ -480,6 +510,9 @@ const ACTS = {
     hire = null; show(null); toast(w.hired(name));
   },
   'look-left'() { scene.turn(-18); }, 'look-right'() { scene.turn(18); }, 'look-in'() { scene.zoom(0.8); }, 'look-out'() { scene.zoom(1.25); }, 'look-rest'() { if (open === 'who') show(null); scene.rest(); },
+  'walk-to'(id) { if (id === 'out') goOut(); else if (!scene.walkTo(+id || id)) goIn(id); },
+  near() { const n = scene?.near(); if (n) DO[n.k](n.id); },
+  me(look) { mine = look; store.set('me', look); paintPanel(); enter(place, true).then(paintTurn); },
   villager(art) { hire = { look: art }; show('hire'); },
   'open-house'(id) { const before = new Set(Object.keys(snap.companies)); send('create_company', { payload: { template: id, name: snap.companyTemplates[id].label, spawnStarterTeam: agents().length < 18 } }); setTimeout(() => { const c = companies().find((x) => !before.has(x.id)); if (c) { show(null); enter(c.id); toast(w.opened(companyName(c))); } }, link.live ? 500 : 0); },
   'shut-house'(id) { twice(id, () => { const n = companyName(snap.companies[id]); send('delete_company', { companyId: id }); toast(w.closed(n)); refresh(); }); },
@@ -503,9 +536,11 @@ document.addEventListener('submit', (e) => {
   f.message.value = ''; if (f.dataset.form === 'reply') send('answer', { id: f.dataset.id, answer: message }); else if (f.dataset.form === 'note') { keepNotes(); snap.memory = [...snap.memory, message]; send('memory', { notes: snap.memory }).then(() => { paintPanel(); $('panel').querySelector('[name=message]')?.focus(); }); } else send('chat', { agentId: chosen, message });
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) ACTS.close();
-  const by = { ArrowLeft: 'left', ArrowRight: 'right', '+': 'in', '=': 'in', '-': 'out' }[e.key];
-  if (by && scene && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.metaKey && !e.ctrlKey) ACTS[`look-${by}`]();
+  if (!scene || typing(e)) return; if (KEYS[e.code] || e.code.startsWith('Shift')) { held.add(e.code); push(); if (e.code.startsWith('Arrow') && !e.target.closest?.('#panel')) e.preventDefault(); return; }
+  if ((e.code === 'KeyE' || e.code === 'KeyF') && !e.repeat && open === null) { ACTS.near(); e.preventDefault(); }
+  const by = { '+': 'in', '=': 'in', '-': 'out' }[e.key]; if (by) ACTS[`look-${by}`]();
 });
+document.addEventListener('keyup', (e) => { if (held.delete(e.code)) push(); }); addEventListener('blur', () => { held.clear(); push(); });
 
 function speakLanguage() {
   w = WORDS[lang]; document.documentElement.lang = lang; document.documentElement.dir = w.dir;
@@ -532,9 +567,9 @@ function watchPointer() {
     touch.delete(e.pointerId); if (touch.size) return;
     const click = down && !down.far; down = null; if (!click) return;
     const hit = scene.pick(e.clientX, e.clientY);
-    if (!hit) { if (open === 'who') show(null); return; }
+    if (!hit) { if (open === 'who') show(null); scene.walk(e.clientX, e.clientY); return; } if (hit === 'me') { show('you'); return; } if (hit.startsWith('door:')) { scene.walkTo(hit.slice(5)); return; }
     if (hit.startsWith('screen:')) { meet(hit.slice(7)).then(() => { tab = 'work'; paintPanel(); }); return; }
-    if (hit.startsWith('villager')) { scene.hop(hit); const art = hit.split(':').slice(1).join('-'); ACTS.villager(art); } else if (place === HOME) enter(snap.agents[hit].companyId); else meet(hit);
+    if (hit.startsWith('villager')) { scene.hop(hit); const art = lookIn(hit); ACTS.villager(art); } else meet(hit);
   });
   c.addEventListener('pointercancel', (e) => { touch.delete(e.pointerId); down = null; });
 }
@@ -544,18 +579,18 @@ async function boot() {
   link = await connect(lang, onMessage); snap = link.snapshot;
   try {
     painted = await fetch('./art/people.json').then((r) => r.json());
-    scene = createRoomView($('scene')); scene.resize(); scene.light(snap.lighting); watchPointer();
+    scene = createStage($('scene')); scene.resize(); scene.light(snap.lighting); watchPointer(); watchStick(); scene.onEnter(goIn); scene.onLeave(goOut);
   } catch (e) { scene = null; document.body.classList.add('flat'); toast(w.noScene); }
   place = '';
   speakLanguage();
-  await enter('main-hq', true);
-  document.body.classList.add('ready'); if (scene && !store.get('turned', false)) { toast(w.view.hint); store.set('turned', true); }
+  await enter(HOME, true);
+  document.body.classList.add('ready'); if (scene && !store.get('walked', false)) { toast(matchMedia('(pointer: coarse)').matches ? w.walk.touch : w.walk.hint); store.set('walked', true); }
   if (scene) {
     addEventListener('resize', () => { scene.resize(); frameWorker(); });
-    const loop = (t) => { if (!window.still) { scene.frame(t); placeTags(); if (soundOn) sound.playKeyClick(crowd().filter((a) => a.status === 'working').length); } requestAnimationFrame(loop); };
+    const loop = (t) => { if (!window.still) { scene.frame(t); placeTags(); offer(); if (soundOn) sound.playKeyClick(crowd().filter((a) => a.status === 'working').length); } requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
-  window.preview = { scene, step: (n = 90) => { for (let i = 0; i < n; i++) scene.frame(i * 16, true); placeTags(); }, acts: ACTS, get snap() { return snap; }, link };
+  window.preview = { scene, step: (n = 90) => { for (let i = 0; i < n; i++) scene.frame(i * 16, true); placeTags(); offer(); }, acts: ACTS, get snap() { return snap; }, link };
   if (link.live && snap.phase === 'empty') show('project'); welcomeBack(); seen(); setInterval(seen, 20000); setInterval(paintTop, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { welcomeBack(); seen(); } });
 }

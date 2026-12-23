@@ -1,6 +1,7 @@
 // The people of the village: painted heads from the pictures on real bodies with joints, so everyone can walk, sit, type and carry.
 import * as THREE from 'three';
-import { cutout, paint, puff, texture } from './room.js';
+import { makeHead } from './heads.js';
+import { paint } from './room.js';
 import { glass } from './screens.js';
 
 const INK = '#4a2d20';
@@ -16,10 +17,10 @@ const DRESS = {
   'x-office-front': ['argyle', '#5d8048', '#efe6d6', '#6b4a35', '#a9b86a', '#8d5a3c'], 'x-baker-front': ['apron', '#c9714f', '#c9714f', '#6b5a48', '#f4e8cc', '#c08152'], 'x-botanist-front': ['overalls', '#d9a03c', '#d9a03c', '#5b7fa8', '#5b7fa8'],
 };
 export const LOOKS_3D = Object.keys(DRESS);
-const HATS = { 'bakery-0': 1.14, 'bakery-1': 1.42, 'green-0': 1.2, 'green-1': 1.16, 'station-0': 1.24, 'station-3': 1.18, 'tower-2': 1.32, 'x-baker-front': 1.1, 'x-botanist-front': 1.2, 'x-office-front': 1.06 }; // hats make a head taller
 
 const materials = new Map();
 const plain = (colour) => { if (!materials.has(colour)) materials.set(colour, paint(colour)); return materials.get(colour); };
+const gold = new THREE.MeshBasicMaterial({ color: '#ffd25a', transparent: true, opacity: 0.9, depthWrite: false });
 const outline = paint(INK, { shell: 0.0075 });
 
 const shapes = {};
@@ -61,14 +62,6 @@ function cloth([kind, top, , trousers, second, skin = SKIN, skirt], long) { // p
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
 }
 
-async function makeHead(look, parent) {
-  const map = await texture(`./room/head-${look}.webp`); const image = map.image; const w = image.width / 2; const h = image.height;
-  const g = puff({ image, w, h, sheet: [image.width, h], snug: true, round: w * 0.4, step: 3 }); const u = g.attributes.uv; const b = g.attributes.back;
-  for (let i = 0; i < u.count; i++) if (b.getX(i) < 0) u.setX(i, 1 - u.getX(i)); // the back is painted beside the front, as you see it from behind
-  const m = cutout(map, map); m.side = THREE.FrontSide; m.uniforms.tall.value = h; m.uniforms.tuck.value.set(16 / image.width, 16 / h); const mesh = new THREE.Mesh(g, m); const s = (0.53 * (HATS[look] || 1)) / h; mesh.scale.setScalar(s); mesh.position.y = -0.035; parent.add(mesh);
-  return { mesh, high: h * s, wide: w * s };
-}
-
 const POSES = { // joint angles in degrees. arm: forward, out. fore: bend of the elbow. leg: forward. shin: bend of the knee
   stand: { lean: 0, nod: 0, armL: [4, 9], armR: [4, 9], foreL: 12, foreR: 12, legL: 0, legR: 0, shinL: 0, shinR: 0 },
   sit: { lean: 2, nod: 0, armL: [26, 8], armR: [26, 8], foreL: 58, foreR: 58, legL: 84, legR: 84, shinL: 80, shinR: 80 },
@@ -86,7 +79,7 @@ export async function makePerson(look) {
   const d = DRESS[look] || DRESS['x-office-front']; const [kind, , sleeve, trousers, , skin = SKIN, skirt] = d; const long = skirt || kind === 'dress' ? 0.17 : kind === 'coat' ? 0.12 : kind === 'apron' ? 0.1 : 0.03;
   const group = new THREE.Group(); const hips = new THREE.Group(); const chest = new THREE.Group(); hips.position.y = 0.34; group.add(hips); hips.add(chest);
   const map = cloth(d, long); const own = paint('#ffffff', { map }); part(tunic(kind, long), own, chest);
-  const neck = new THREE.Group(); neck.position.y = 0.365; chest.add(neck); const head = await makeHead(look, neck);
+  const neck = new THREE.Group(); neck.position.y = 0.365; chest.add(neck); const head = makeHead(look, neck);
   const arm = (s) => { const a = new THREE.Group(); a.position.set(0.128 * s, 0.315, 0); chest.add(a); part(limb(0.05, 0.043, 0.12), sleeve, a); const f = new THREE.Group(); f.position.y = -0.135; a.add(f); part(limb(0.044, 0.038, 0.09), sleeve, f); part(ball, skin, f, (g) => { g.position.y = -0.135; g.scale.set(0.04, 0.046, 0.04); }); const hand = new THREE.Group(); hand.position.y = -0.15; f.add(hand); return { a, f, hand, s }; };
   const leg = (s) => { const a = new THREE.Group(); a.position.set(0.066 * s, 0.01, 0); hips.add(a); part(limb(0.068, 0.06, 0.13), trousers, a); const f = new THREE.Group(); f.position.y = -0.15; a.add(f); part(limb(0.06, 0.054, 0.11), trousers, f); part(ball, '#5d3a28', f, (g) => { g.position.set(0, -0.158, 0.03); g.scale.set(0.058, 0.042, 0.092); }); return { a, f }; };
   const L = arm(1); const R = arm(-1); const l = leg(1); const r = leg(-1);
@@ -97,29 +90,29 @@ export async function makePerson(look) {
     book() { const g = new THREE.Group(); for (const s of [1, -1]) part(new THREE.BoxGeometry(0.12, 0.012, 0.16), '#f4ecdc', g, (m) => { m.position.x = s * 0.056; m.rotation.z = s * 0.22; }); part(new THREE.BoxGeometry(0.25, 0.008, 0.175), '#47687a', g, (m) => { m.position.y = -0.016; }); g.rotation.x = 0.7; g.position.set(0, -0.02, 0.02); return [g, hold]; },
     laptop() { const g = new THREE.Group(); part(new THREE.BoxGeometry(0.3, 0.014, 0.2), '#8c8f92', g); part(new THREE.BoxGeometry(0.3, 0.2, 0.012), '#a4a7a9', g, (m) => { m.position.set(0, 0.095, 0.12); m.rotation.x = 0.28; }); g.position.set(0, -0.13, 0.1); return [g, hold]; },
   };
-  const held = {}; const at = { ...structuredClone(POSES.stand), y: 0.34, swing: 0, stride: 0, look: 0 }; let carrying = null;
+  const held = {}; const at = { ...structuredClone(POSES.stand), y: 0.34, swing: 0, stride: 0, look: 0 }; let carrying = null; let halo = null;
   const near = (a, b, k) => a + (b - a) * k;
   return {
-    group, high: 1.24, wide: Math.max(0.42, head.wide), head: head.mesh, pose: 'stand', seat: 0,
+    group, high: 0.34 + 0.365 + head.high, wide: head.wide, pose: 'stand', seat: 0,
     carry(name) { if (name === carrying) return; if (carrying) held[carrying].visible = false; carrying = name || null; if (!name) return; if (!held[name]) { const [g, parent] = things[name](); held[name] = g; parent.add(g); } held[name].visible = true; },
-    ring(on) { head.mesh.material.uniforms.ring.value = on ? 1 : 0; },
+    ring(on) { if (on && !halo) { halo = new THREE.Mesh(new THREE.RingGeometry(0.27, 0.32, 40).rotateX(-Math.PI / 2), gold); halo.position.y = 0.012; group.add(halo); } if (halo) halo.visible = on; },
     /** speed: 0 standing, 1 walking. busy: how fast the hands type. */
     move(dt, clock, { speed = 0, seat = 0, busy = 1, turn = 0, calm = false, quick = false }) {
       const k = quick ? 1 : 1 - Math.exp(-dt * 9); const p = POSES[this.pose] || POSES.stand; const w = calm ? 0 : clock;
       for (const j of ['lean', 'nod', 'foreL', 'foreR', 'legL', 'legR', 'shinL', 'shinR']) at[j] = near(at[j], p[j], k); for (const j of ['armL', 'armR']) at[j] = [near(at[j][0], p[j][0], k), near(at[j][1], p[j][1], k)];
       at.stride = near(at.stride, speed, k); at.y = near(at.y, seat ? seat + 0.045 : 0.34, k); at.look = near(at.look, turn, k);
-      const step = Math.sin(clock * 9.5) * at.stride; const lift = Math.abs(Math.cos(clock * 9.5)) * at.stride; const breath = Math.sin(w * 1.9); let aL = 0; let aR = 0; let fL = 0; let fR = 0; let nod = 0; let out = 0;
+      head.live(clock, this.pose === 'talk'); const step = Math.sin(clock * 9.5) * at.stride; const lift = Math.abs(Math.cos(clock * 9.5)) * at.stride; const breath = Math.sin(w * 1.9); let aL = 0; let aR = 0; let fL = 0; let fR = 0; let nod = 0; let out = 0;
       if (this.pose === 'type') { aL = Math.sin(w * 13 * busy) * 3; aR = Math.sin(w * 11 * busy + 1) * 3; fL = Math.sin(w * 17 * busy) * 6; fR = Math.sin(w * 15 * busy + 2) * 6; nod = Math.sin(w * 0.8) * 3; }
       if (this.pose === 'wave') out = Math.sin(w * 8) * 14; if (this.pose === 'talk') { aR = Math.sin(w * 4.2) * 14; fR = Math.sin(w * 3.1) * 14; nod = Math.sin(w * 3.6) * 4; }
       if (this.pose === 'drink') { const sip = Math.max(0, Math.sin(w * 0.7)) ** 3; aR = sip * 24; fR = sip * 32; nod = -sip * 8; } if (this.pose === 'cheer') { out = Math.sin(w * 9) * 12; }
       if (this.pose === 'read') nod = Math.sin(w * 0.9) * 3;
-      const swing = this.pose === 'carry' ? 0 : 30; hips.position.y = at.y + lift * 0.022; chest.rotation.set(rad(at.lean + at.stride * 4), rad(step * 5), rad(calm ? 0 : Math.sin(w * 0.9) * 0.6)); chest.scale.y = 1 + breath * 0.006;
+      const swing = this.pose === 'carry' ? 0 : 30; const reach = long > 0.05 ? 21 : 34; hips.position.y = at.y + lift * 0.022; chest.rotation.set(rad(at.lean + at.stride * 4), rad(step * 5), rad(calm ? 0 : Math.sin(w * 0.9) * 0.6)); chest.scale.y = 1 + breath * 0.006;
       neck.rotation.set(rad(at.nod + nod), rad(at.look), rad(step * 2.2 + Math.sin(w * 0.7) * 1.2 * (calm ? 0 : 1)));
       L.a.rotation.set(rad(-(at.armL[0] + aL) + step * swing), 0, rad(at.armL[1] + (this.pose === 'cheer' ? out : 0))); R.a.rotation.set(rad(-(at.armR[0] + aR) - step * swing), 0, -rad(at.armR[1] + out));
       L.f.rotation.x = -rad(at.foreL + fL); R.f.rotation.x = -rad(at.foreR + fR);
-      l.a.rotation.x = rad(-at.legL - step * 34); r.a.rotation.x = rad(-at.legR + step * 34); l.f.rotation.x = rad(at.shinL + Math.max(0, -Math.cos(clock * 9.5)) * 42 * at.stride); r.f.rotation.x = rad(at.shinR + Math.max(0, Math.cos(clock * 9.5)) * 42 * at.stride);
+      l.a.rotation.x = rad(-at.legL - step * reach); r.a.rotation.x = rad(-at.legR + step * reach); l.f.rotation.x = rad(at.shinL + Math.max(0, -Math.cos(clock * 9.5)) * 42 * at.stride); r.f.rotation.x = rad(at.shinR + Math.max(0, Math.cos(clock * 9.5)) * 42 * at.stride);
     },
-    drop() { map.dispose(); own.dispose(); head.mesh.geometry.dispose(); head.mesh.material.dispose(); },
+    drop() { map.dispose(); own.dispose(); },
   };
 }
 
