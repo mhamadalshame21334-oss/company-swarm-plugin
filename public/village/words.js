@@ -15,21 +15,25 @@ const en = {
     deliverables: ['What should you have at the end?', 'Pick as many as you like.'],
     scope: ['How finished should it be?', 'You can always go further later.'],
     budget: ['How much of your Claude plan can the team use?', 'Stronger AI does better work and uses your plan faster.'],
-    leadership: ['Who should lead the team?', 'Leaders plan and check. Builders make things.'],
+    team: ['How big should the team be?', 'More people are only faster when the parts can be built side by side. Each one uses your plan.'],
   },
   placeholder: 'A website for my coffee shop, with a menu and a booking page',
   ideas: ['A website for my coffee shop', 'A cozy jumping game with a trailer', 'A to-do app for my family'],
   o: {
     software: ['Website or app', 'Something people use'], game: ['Game', 'Something people play'], video: ['Video', 'Something people watch'], design: ['Design and brand', 'Logo, colours and screens'], full_launch: ['Everything together', 'All four teams on one launch'],
     mvp: ['Quick first version', 'Only the most important parts'], production: ['Ready for real users', 'All main parts, fully checked'], flagship: ['Best we can make', 'The biggest team and the most polish'],
-    lean: ['Go easy on my plan', 'Mostly quick AI'], balanced: ['Balanced', 'Strong leaders, quick builders'], full: ['Full power', 'The strongest AI for most people'],
-    shared_hq: ['Elena and Maya lead everyone', 'Best for most projects'], dept_leads: ['A leader in each building', 'For big projects'], minimal: ['Almost no leaders', 'Faster, with less checking'],
+    lean: ['Go easy on my plan', 'Lighter AI for everyone'], balanced: ['Balanced', 'The strongest AI builds, lighter AI does the rest'], full: ['Full power', 'The strongest AI for everyone who makes something'],
+    auto: ['Choose for me', 'The smallest team that does it well'], small: ['One builder', 'Uses the least of your plan'], full_team: ['The whole team', 'Uses the most. For big projects'],
     web_app: ['A working app', ''], backend_api: ['Accounts and data', ''], ui_design_system: ['A design kit', ''], playable_game: ['A playable game', ''], '3d_art_levels': ['3D art and levels', ''], promo_video: ['A promo video', ''], audio_post: ['Music and sound', ''], security_audit: ['A safety check', ''],
   },
   review: 'Your plan', reviewHint: 'Change anything you like. Nothing starts until you press Start.', projectName: 'Project name', people: 'People', steps: 'Steps', step: 'Step', peopleN: (n) => `${n} ${n === 1 ? 'person' : 'people'}`, estimate: (s) => `Uses ${{ s: 'a little', m: 'a medium amount', l: 'a lot' }[s]} of your Claude plan. No API key.`,
   start: 'Start the project', started: 'The team is on it!', addStep: 'Add a step', newStep: 'New step', remove: 'Remove', always: 'Always open', tooMany: 'The village fits 20 people. Untick a few.',
+  size: { small: 'Small team', medium: 'Medium team', large: 'Big team' }, leads: 'Leads and checks. This is your open Claude Code window',
+  planning: 'Elena is writing your plan', planningHint: 'She looks at your project first, so the steps are real. This can take a few minutes.', planWait: ['Reading your idea', 'Looking at your project', 'Choosing the people and the steps'], planSkip: 'Do not wait, use a simple plan', planReady: 'Your plan is ready. Have a look!', simplePlan: 'This is a simple plan. Claude makes the steps fit your project after you press Start.',
+  compareAsk: ['Compare with one agent', 'Builds your idea twice: once with one agent and once with the team. You see which is better and what each used. It uses your plan for both, so try it with a small idea.'],
   // plan
   planTitle: 'Plan board', col: { backlog: 'To do', in_progress: 'Working on it', qa: 'Being checked', done: 'Done' }, doneWhen: 'Done when', empty: 'Nothing here yet',
+  undo: 'Undo this step', undoSure: (n) => (n === 1 ? 'Sure? Puts back the files of 1 step' : `Sure? Puts back the files of ${n} steps`), undoBusy: 'You can undo when nobody is working', undone: 'You took steps back. The files are as they were.', redo: 'Bring them back', undoTip: 'A copy is saved on this computer before every step. Undoing a step also takes back the steps that started after it.', noUndo: 'Undo is not available here, because git is missing or the folder is too big.',
   // team
   teamTitle: 'Your team', teamHint: (n, m) => `${n} of ${m} places used`, letGoMany: (n) => `Let go ${n} selected`, select: 'Select',
   status: { working: 'Working', war_room: 'In a meeting', waiting: 'On a break', idle: 'Free', blocked: 'Needs you', done: 'Finished' },
@@ -43,7 +47,7 @@ const en = {
   // buildings
   buildTitle: 'Buildings', openNow: 'Open now', canOpen: 'You can open', enter: 'Go inside', closeB: 'Close', openB: 'Open', noPlot: 'All 6 plots are used. Close a building first.', opened: (n) => `${n} is open`, closed: (n) => `${n} closed`,
   // costs
-  costTitle: 'Plan usage', noKey: 'Everything runs on your own Claude plan. There is no API key and no extra bill from this village.', five: 'This session (5 hours)', week: 'This week', share: 'of the team', tokens: 'Tokens', tokensHint: 'A token is a small piece of text the AI reads or writes.', tools: 'Tool uses', byBuilding: 'By building', byPerson: 'By person', former: 'left',
+  costTitle: 'Plan usage', noKey: 'Everything runs on your own Claude plan. There is no API key and no extra bill from this village.', five: 'This session (5 hours)', week: 'This week', share: 'of the team', tokens: 'Tokens', tokensHint: 'A token is a small piece of text the AI reads or writes. Text it reads again counts as a tenth.', thisProject: 'This project', tools: 'Tool uses', byBuilding: 'By building', byPerson: 'By person', former: 'left',
   newsTitle: 'News', newsEmpty: 'No news yet. Start a project and it shows up here.', stepWord: { start: 'Started', check: 'Ready to check', done: 'Checked and done' },
   installTitle: 'Install in your project', installHint: 'Three small steps. It uses your own Claude plan, so there is no API key.', copy: 'Copy', copied: 'Copied', others: 'Other apps',
   // how things are
@@ -51,21 +55,24 @@ const en = {
   tell: {
     opening: 'Go back to Claude Code. The village connects by itself in a moment.', closed: 'Claude Code is closed. Open it in your project and type /company to bring the village back.',
     plan: (t) => `Your Claude plan reached its limit, so the team is resting.${t ? ` It opens again at ${t}.` : ''} After that, write "continue" in Claude Code.`,
-    error: 'Claude Code stopped with a problem. Write "continue" in its window.', resting: 'Claude Code is resting. Write "continue" in its window, and the team goes on.',
+    error: 'Claude Code stopped with a problem. Write "continue" in its window.', resting: 'Claude Code is resting. Write "continue" in its window, and the team goes on.', stopped: 'The team stopped at your limit. To go on, choose a higher limit under "Ask me", then write "continue" in Claude Code.',
   },
   failed: 'That did not work. Please try again.',
   act: { start: () => 'Getting started', write: (f) => `Writing ${f}`, read: (f) => `Reading ${f}`, run: (f) => (f ? `Running: ${f}` : 'Running a command'), search: (f) => `Looking for ${f}`, web: () => 'Looking on the web', tool: () => 'Using a tool', lead: (f) => `Giving out work: ${f}`, finished: () => 'Finished', ask: () => 'Waiting for your answer' },
-  news: { joined: () => 'Joined the team', started: () => 'The project started', sent: (t) => `Got a job: ${t}`, file: (t) => `Made ${t}`, say: (t) => t, asked: (t) => `Asked you: ${t}`, 'finished-job': (t) => t, finished: () => 'Everything is finished', learned: (t) => `The team will remember: ${t}` },
+  news: { joined: () => 'Joined the team', started: () => 'The project started', sent: (t) => `Got a job: ${t}`, file: (t) => `Made ${t}`, say: (t) => t, asked: (t) => `Asked you: ${t}`, 'finished-job': (t) => t, finished: () => 'Everything is finished', learned: (t) => `The team will remember: ${t}`, undone: (t) => `You took back: ${t}`, redone: () => 'You brought the steps back' },
   // ask me first
   asks: { question: 'has a question', permission: 'asks before going on', limit: 'has a message about your limit' },
-  risk: { delete: 'May I delete something?', install: 'May I install something?', online: 'May I send something online?', outside: 'May I change something outside this project?', claude: 'May I do this?', limit: 'Your limit is reached', any: 'May I go on?' },
-  yes: 'Yes, go on', no: 'No', ownAnswer: 'Or write your own answer', limitAsk: (n) => `The team reached your limit (${n}). Stop here?`, more: (n) => `Go on, ${n} more`, stop: 'Stop here',
+  risk: { delete: 'May I delete something?', install: 'May I install something?', online: 'May I send something online?', outside: 'May I change something outside this project?', claude: 'May I do this?', unclear: 'I cannot tell what this command does. May I run it?', limit: 'Your limit is reached', any: 'May I go on?' },
+  yes: 'Yes, go on', always2: 'Yes, for this whole project', askService: (n) => `May I change something in ${n}?`, no: 'No', ownAnswer: 'Or write your own answer', limitAsk: (n) => `The team reached your limit (${n}). Stop here?`, more: (n) => `Go on, ${n} more`, stop: 'Stop here',
   rulesTitle: 'Ask me first', rulesHint: 'The team stops and asks you before it does these things.', rulesNote: 'You can change this at any time. It counts from the next thing the team does.',
   askFor: { delete: ['Delete files', 'So nothing disappears by surprise'], install: ['Install things', 'Extra tools and packages'], online: ['Send things online', 'Upload, publish or push code'], outside: ['Leave this project', 'Change files in other folders'] },
   // limit
-  limitTitle: 'Spending limit', limitTokens: 'Stop after', limitFive: 'Stop when my 5 hours reach', noLimit: 'No limit', limitHint: 'When the team gets there, it stops and asks you.', resets: (t) => `Fresh again: ${t}`, noPlanBar: 'Your plan bar is not connected yet. In Claude Code, say "show my plan usage in the village".',
+  limitTitle: 'Spending limit', limitTokens: 'Stop after', limitFive: 'This project may use, of my 5 hours', noLimit: 'No limit', limitHint: 'When the team gets there, it stops and asks you. Other Claude work on your plan at the same time counts too.', resets: (t) => `Fresh again: ${t}`, noPlanBar: 'Your plan bar is not connected yet. In Claude Code, say "show my plan usage in the village".',
   // result
   resultTitle: 'Result', resultDone: 'Made by your team. Look at it, then ask for changes.', resultNone: 'Your finished project shows up here.', openBig: 'Open in a new tab', filesTitle: 'Files the team made', askChange: 'Ask for a change', nextProject: 'New project',
+  receipt: 'Receipt', receiptHint: 'What this project really used.', minutes: 'minutes', ofFive: 'of your 5 hours', repeated: 'Where the extra use went', tokensOf: 'tokens',
+  repeats: { shared: (n) => `${n} ${n === 1 ? 'file was' : 'files were'} read by more than one person`, back: (n) => `${n} ${n === 1 ? 'step was' : 'steps were'} sent back to fix`, fresh: (n) => `${n} ${n === 1 ? 'person' : 'people'} had to start again from zero`, leading: (p) => `${p} went to leading and checking`, again: (n) => `${n} tokens were read again` }, noRepeats: 'Nothing extra. Well done!',
+  compareTitle: 'One agent or the team', one: 'One agent', theTeam: 'The team', checks: (a, b) => `${a} of ${b} checks passed`, openThis: 'Open', running: 'Working on it', notYet: 'Not started yet', verdict: (x) => (x > 1.1 ? `The team used ${x} times as much as one agent.` : x < 0.9 ? `The team used less: ${x} times what one agent used.` : 'Both used about the same.'),
   // away
   awayTitle: 'While you were away', awayHint: (m) => (m < 90 ? `You were gone for ${m} minutes.` : `You were gone for ${Math.round(m / 60)} hours.`), awayDone: 'steps done', awayFiles: 'files changed', awayAsk: (n) => (n === 1 ? 'One question is waiting for you.' : `${n} questions are waiting for you.`), awayQuiet: 'It was quiet. Nothing big happened.', okay: 'Okay',
   // teams and memory
@@ -89,19 +96,23 @@ const ar = {
     deliverables: ['ماذا تريد أن تستلم في النهاية؟', 'اختر ما تشاء.'],
     scope: ['إلى أي درجة يكون مكتملاً؟', 'يمكنك التوسع لاحقاً دائماً.'],
     budget: ['كم يستخدم الفريق من اشتراكك في Claude؟', 'الذكاء الأقوى يعمل أفضل ويستهلك اشتراكك أسرع.'],
-    leadership: ['من يقود الفريق؟', 'القادة يخططون ويراجعون، والبقية ينفذون.'],
+    team: ['كم يكون حجم الفريق؟', 'كثرة الأشخاص أسرع فقط عندما تُبنى الأجزاء في الوقت نفسه، وكل شخص يستهلك من اشتراكك.'],
   },
   placeholder: 'موقع لمقهاي فيه قائمة وصفحة حجز',
   ideas: ['موقع لمقهاي', 'لعبة قفز لطيفة مع إعلان', 'تطبيق مهام لعائلتي'],
   o: {
     software: ['موقع أو تطبيق', 'شيء يستخدمه الناس'], game: ['لعبة', 'شيء يلعبه الناس'], video: ['فيديو', 'شيء يشاهده الناس'], design: ['تصميم وهوية', 'شعار وألوان وشاشات'], full_launch: ['كل شيء معاً', 'الفرق الأربعة في إطلاق واحد'],
     mvp: ['نسخة أولى سريعة', 'الأجزاء الأهم فقط'], production: ['جاهز لمستخدمين حقيقيين', 'كل الأجزاء الرئيسية مع فحص كامل'], flagship: ['أفضل ما يمكن', 'أكبر فريق وأعلى إتقان'],
-    lean: ['استهلاك قليل', 'أغلبه ذكاء سريع'], balanced: ['متوازن', 'قادة أقوياء ومنفذون سريعون'], full: ['القوة الكاملة', 'أقوى ذكاء لأغلب الفريق'],
-    shared_hq: ['إيلينا ومايا تقودان الجميع', 'الأفضل لأغلب المشاريع'], dept_leads: ['قائد في كل مبنى', 'للمشاريع الكبيرة'], minimal: ['شبه بلا قادة', 'أسرع مع مراجعة أقل'],
+    lean: ['استهلاك قليل', 'ذكاء خفيف للجميع'], balanced: ['متوازن', 'أقوى ذكاء للبناء وذكاء أخف للباقي'], full: ['القوة الكاملة', 'أقوى ذكاء لكل من يصنع شيئاً'],
+    auto: ['اختر عني', 'أصغر فريق يؤدي العمل جيداً'], small: ['شخص واحد يبني', 'الأقل استهلاكاً لاشتراكك'], full_team: ['الفريق كله', 'الأكثر استهلاكاً، للمشاريع الكبيرة'],
     web_app: ['تطبيق يعمل', ''], backend_api: ['الحسابات والبيانات', ''], ui_design_system: ['مجموعة تصميم', ''], playable_game: ['لعبة قابلة للعب', ''], '3d_art_levels': ['رسوم ومراحل ثلاثية الأبعاد', ''], promo_video: ['فيديو ترويجي', ''], audio_post: ['موسيقى وصوت', ''], security_audit: ['فحص الأمان', ''],
   },
   review: 'خطتك', reviewHint: 'غيّر ما تشاء. لا يبدأ شيء قبل أن تضغط ابدأ.', projectName: 'اسم المشروع', people: 'الأشخاص', steps: 'الخطوات', step: 'خطوة', peopleN: (n) => (n === 1 ? 'شخص واحد' : n === 2 ? 'شخصان' : n <= 10 ? `${n} أشخاص` : `${n} شخصاً`), estimate: (s) => `يستخدم ${{ s: 'القليل', m: 'قدراً متوسطاً', l: 'الكثير' }[s]} من اشتراكك. بلا مفتاح API.`,
   start: 'ابدأ المشروع', started: 'بدأ الفريق العمل!', addStep: 'أضف خطوة', newStep: 'خطوة جديدة', remove: 'حذف', always: 'مفتوح دائماً', tooMany: 'القرية تتسع لـ 20 شخصاً. ألغِ اختيار بعضهم.',
+  size: { small: 'فريق صغير', medium: 'فريق متوسط', large: 'فريق كبير' }, leads: 'تقود وتفحص. هي نافذة Claude Code المفتوحة عندك',
+  planning: 'إيلينا تكتب خطتك', planningHint: 'تنظر إلى مشروعك أولاً لتكون الخطوات حقيقية. قد يستغرق هذا بضع دقائق.', planWait: ['قراءة فكرتك', 'النظر إلى مشروعك', 'اختيار الأشخاص والخطوات'], planSkip: 'لا تنتظر، استخدم خطة بسيطة', planReady: 'خطتك جاهزة، ألق نظرة!', simplePlan: 'هذه خطة بسيطة. يلائم Claude الخطوات مع مشروعك بعد أن تضغط ابدأ.',
+  compareAsk: ['قارن مع وكيل واحد', 'يبني فكرتك مرتين: مرة بوكيل واحد ومرة بالفريق، فترى أيهما أفضل وكم استهلك كل منهما. يستهلك من اشتراكك للمرتين، فجرّبه مع فكرة صغيرة.'],
+  undo: 'تراجع عن هذه الخطوة', undoSure: (n) => (n === 1 ? 'متأكد؟ تعود ملفات خطوة واحدة' : `متأكد؟ تعود ملفات ${n} خطوات`), undoBusy: 'يمكنك التراجع عندما لا يعمل أحد', undone: 'تراجعت عن خطوات، وعادت الملفات كما كانت.', redo: 'استرجعها', undoTip: 'تُحفظ نسخة قبل كل خطوة على هذا الحاسوب. التراجع عن خطوة يعيد أيضاً الخطوات التي بدأت بعدها.', noUndo: 'التراجع غير متاح هنا، لأن git غير مثبت أو لأن المجلد كبير جداً.',
   planTitle: 'لوحة الخطة', col: { backlog: 'لم تبدأ', in_progress: 'قيد العمل', qa: 'قيد الفحص', done: 'اكتملت' }, doneWhen: 'تكتمل عندما', empty: 'لا شيء هنا بعد',
   teamTitle: 'فريقك', teamHint: (n, m) => `${n} من ${m} مكاناً مستخدم`, letGoMany: (n) => `الاستغناء عن ${n}`, select: 'اختيار',
   status: { working: 'يعمل', war_room: 'في اجتماع', waiting: 'في استراحة', idle: 'متفرغ', blocked: 'يحتاجك', done: 'انتهى' },
@@ -112,25 +123,28 @@ const ar = {
   actions: { war_room: 'دعوة إلى اجتماع', desk: 'العودة للعمل', lounge: 'استراحة' }, moveTo: 'نقل إلى مبنى آخر', talkTo: 'تحدث مع زميل', go: 'اذهب', letGo: 'الاستغناء عنه', sure: 'متأكد؟ اضغط مرة أخرى', left: (n) => `غادر ${n} الفريق`, history: 'ما تم إنجازه',
   reply: { doing: (a) => `الآن: ${a}`, fine: 'كل شيء بخير، لا يوجد ما يوقفني.', stuck: 'نعم، أنتظر جوابك. انظر إلى البطاقة.', hello: (n, b) => `مرحباً، اسمي ${n} وأعمل في ${b}. اسألني عن عملي.` },
   buildTitle: 'المباني', openNow: 'مفتوحة الآن', canOpen: 'يمكنك فتحها', enter: 'ادخل', closeB: 'إغلاق', openB: 'افتح', noPlot: 'كل الأماكن الستة مستخدمة. أغلق مبنى أولاً.', opened: (n) => `فُتح ${n}`, closed: (n) => `أُغلق ${n}`,
-  costTitle: 'استهلاك الاشتراك', noKey: 'كل شيء يعمل باشتراكك في Claude. لا يوجد مفتاح API ولا فاتورة إضافية من هذه القرية.', five: 'هذه الجلسة (5 ساعات)', week: 'هذا الأسبوع', share: 'من الفريق', tokens: 'الرموز', tokensHint: 'الرمز جزء صغير من النص يقرؤه الذكاء أو يكتبه.', tools: 'استخدام الأدوات', byBuilding: 'حسب المبنى', byPerson: 'حسب الشخص', former: 'غادر',
+  costTitle: 'استهلاك الاشتراك', noKey: 'كل شيء يعمل باشتراكك في Claude. لا يوجد مفتاح API ولا فاتورة إضافية من هذه القرية.', five: 'هذه الجلسة (5 ساعات)', week: 'هذا الأسبوع', share: 'من الفريق', tokens: 'الرموز', tokensHint: 'الرمز جزء صغير من النص يقرؤه الذكاء أو يكتبه. النص الذي يُقرأ مرة أخرى يُحسب بعُشر قيمته.', thisProject: 'هذا المشروع', tools: 'استخدام الأدوات', byBuilding: 'حسب المبنى', byPerson: 'حسب الشخص', former: 'غادر',
   newsTitle: 'الأخبار', newsEmpty: 'لا أخبار بعد. ابدأ مشروعاً وستظهر هنا.', stepWord: { start: 'بدأ العمل على', check: 'جاهز للفحص', done: 'تم الفحص والاكتمال' },
   installTitle: 'ثبّته في مشروعك', installHint: 'ثلاث خطوات صغيرة. يستخدم اشتراكك في Claude، بلا مفتاح API.', copy: 'نسخ', copied: 'تم النسخ', others: 'تطبيقات أخرى',
   state: { demo: 'للتجربة', live: 'يعمل', ask: 'يحتاجك', ready: 'جاهز', resting: 'مستريح', plan: 'حد الاشتراك', closed: 'مغلق' }, noPlan: 'لا يوجد مشروع بعد',
   tell: {
     opening: 'عد إلى Claude Code، وستتصل القرية وحدها بعد لحظة.', closed: 'برنامج Claude Code مغلق. افتحه في مشروعك واكتب ‎/company لتعود القرية.',
     plan: (t) => `وصل اشتراكك في Claude إلى حده، لذلك يستريح الفريق.${t ? ` يعود الساعة ${t}.` : ''} بعدها اكتب continue في Claude Code.`,
-    error: 'توقف Claude Code بسبب مشكلة. اكتب continue في نافذته.', resting: 'برنامج Claude Code مستريح. اكتب continue في نافذته ليكمل الفريق.',
+    error: 'توقف Claude Code بسبب مشكلة. اكتب continue في نافذته.', resting: 'برنامج Claude Code مستريح. اكتب continue في نافذته ليكمل الفريق.', stopped: 'توقف الفريق عند الحد الذي وضعته. للمتابعة اختر حداً أعلى في «اسألني»، ثم اكتب continue في Claude Code.',
   },
   failed: 'لم ينجح ذلك. حاول مرة أخرى.',
   act: { start: () => 'يستعد للعمل', write: (f) => `يكتب ${f}`, read: (f) => `يقرأ ${f}`, run: (f) => (f ? `يشغّل: ${f}` : 'يشغّل أمراً'), search: (f) => `يبحث عن ${f}`, web: () => 'يبحث في الإنترنت', tool: () => 'يستخدم أداة', lead: (f) => `يوزع العمل: ${f}`, finished: () => 'انتهى', ask: () => 'ينتظر جوابك' },
-  news: { joined: () => 'انضم إلى الفريق', started: () => 'بدأ المشروع', sent: (t) => `استلم عملاً: ${t}`, file: (t) => `أنشأ ${t}`, say: (t) => t, asked: (t) => `سألك: ${t}`, 'finished-job': (t) => t, finished: () => 'اكتمل كل شيء', learned: (t) => `سيتذكر الفريق: ${t}` },
+  news: { joined: () => 'انضم إلى الفريق', started: () => 'بدأ المشروع', sent: (t) => `استلم عملاً: ${t}`, file: (t) => `أنشأ ${t}`, say: (t) => t, asked: (t) => `سألك: ${t}`, 'finished-job': (t) => t, finished: () => 'اكتمل كل شيء', learned: (t) => `سيتذكر الفريق: ${t}`, undone: (t) => `تراجعت عن: ${t}`, redone: () => 'استرجعت الخطوات' },
   asks: { question: 'لديه سؤال', permission: 'يسألك قبل أن يكمل', limit: 'رسالة عن الحد الذي وضعته' },
-  risk: { delete: 'هل أحذف شيئاً؟', install: 'هل أثبّت شيئاً؟', online: 'هل أرسل شيئاً إلى الإنترنت؟', outside: 'هل أغيّر شيئاً خارج هذا المشروع؟', claude: 'هل أفعل هذا؟', limit: 'وصلت إلى الحد', any: 'هل أكمل؟' },
-  yes: 'نعم، أكمل', no: 'لا', ownAnswer: 'أو اكتب جوابك', limitAsk: (n) => `وصل الفريق إلى الحد الذي وضعته (${n}). هل نتوقف هنا؟`, more: (n) => `أكمل، ${n} إضافية`, stop: 'توقف هنا',
+  risk: { delete: 'هل أحذف شيئاً؟', install: 'هل أثبّت شيئاً؟', online: 'هل أرسل شيئاً إلى الإنترنت؟', outside: 'هل أغيّر شيئاً خارج هذا المشروع؟', claude: 'هل أفعل هذا؟', unclear: 'لا أستطيع معرفة ما يفعله هذا الأمر. هل أشغّله؟', limit: 'وصلت إلى الحد', any: 'هل أكمل؟' },
+  yes: 'نعم، أكمل', always2: 'نعم، طوال هذا المشروع', askService: (n) => `هل أغيّر شيئاً في ${n}؟`, no: 'لا', ownAnswer: 'أو اكتب جوابك', limitAsk: (n) => `وصل الفريق إلى الحد الذي وضعته (${n}). هل نتوقف هنا؟`, more: (n) => `أكمل، ${n} إضافية`, stop: 'توقف هنا',
   rulesTitle: 'اسألني أولاً', rulesHint: 'يتوقف الفريق ويسألك قبل أن يفعل هذه الأشياء.', rulesNote: 'يمكنك تغيير هذا في أي وقت، ويسري من الخطوة التالية.',
   askFor: { delete: ['حذف الملفات', 'حتى لا يختفي شيء فجأة'], install: ['تثبيت أشياء', 'أدوات وحزم إضافية'], online: ['الإرسال إلى الإنترنت', 'رفع أو نشر أو إرسال الكود'], outside: ['الخروج من هذا المشروع', 'تغيير ملفات في مجلدات أخرى'] },
-  limitTitle: 'حد الاستهلاك', limitTokens: 'توقف بعد', limitFive: 'توقف عندما تصل ساعاتي الخمس إلى', noLimit: 'بلا حد', limitHint: 'عندما يصل الفريق إلى الحد يتوقف ويسألك.', resets: (t) => `يتجدد: ${t}`, noPlanBar: 'شريط اشتراكك غير متصل بعد. قل في Claude Code: أظهر استهلاك اشتراكي في القرية.',
+  limitTitle: 'حد الاستهلاك', limitTokens: 'توقف بعد', limitFive: 'ما يستهلكه هذا المشروع من ساعاتي الخمس', noLimit: 'بلا حد', limitHint: 'عندما يصل الفريق إلى الحد يتوقف ويسألك. ويُحسب أيضاً أي عمل آخر باشتراكك في الوقت نفسه.', resets: (t) => `يتجدد: ${t}`, noPlanBar: 'شريط اشتراكك غير متصل بعد. قل في Claude Code: أظهر استهلاك اشتراكي في القرية.',
   resultTitle: 'النتيجة', resultDone: 'من صنع فريقك. شاهدها ثم اطلب ما تريد تغييره.', resultNone: 'يظهر مشروعك المكتمل هنا.', openBig: 'افتح في صفحة جديدة', filesTitle: 'ملفات أنشأها الفريق', askChange: 'اطلب تغييراً', nextProject: 'مشروع جديد',
+  receipt: 'كشف الاستهلاك', receiptHint: 'ما استهلكه هذا المشروع فعلاً.', minutes: 'دقائق', ofFive: 'من ساعاتك الخمس', repeated: 'أين ذهب الاستهلاك الإضافي', tokensOf: 'رمز',
+  repeats: { shared: (n) => `ملفات قرأها أكثر من شخص: ${n}`, back: (n) => `خطوات أُعيدت للإصلاح: ${n}`, fresh: (n) => `مرات بدأ فيها شخص من الصفر من جديد: ${n}`, leading: (p) => `${p} ذهبت إلى القيادة والفحص`, again: (n) => `رموز قُرئت مرة أخرى: ${n}` }, noRepeats: 'لا شيء إضافي. أحسنتم!',
+  compareTitle: 'وكيل واحد أم الفريق', one: 'وكيل واحد', theTeam: 'الفريق', checks: (a, b) => `نجح ${a} من ${b} فحوص`, openThis: 'افتح', running: 'قيد العمل', notYet: 'لم يبدأ بعد', verdict: (x) => (x > 1.1 ? `استهلاك الفريق إلى استهلاك الوكيل الواحد: ${x} إلى 1.` : x < 0.9 ? `استهلك الفريق أقل: ${x} مما استهلكه الوكيل الواحد.` : 'استهلك الاثنان القدر نفسه تقريباً.'),
   awayTitle: 'أثناء غيابك', awayHint: (m) => (m < 90 ? `غبت ${m} دقيقة.` : `غبت ${Math.round(m / 60)} ساعة.`), awayDone: 'خطوات اكتملت', awayFiles: 'ملفات تغيرت', awayAsk: (n) => (n === 1 ? 'سؤال واحد ينتظرك.' : `${n} أسئلة تنتظرك.`), awayQuiet: 'كان الوقت هادئاً. لم يحدث شيء كبير.', okay: 'حسناً',
   readyTitle: 'أو ابدأ بفريق جاهز', readyHint: 'اختر فريقاً لتتخطى بقية الأسئلة.', seePlan: 'شاهد الخطة', saveTeam: 'احفظ هذا الفريق', teamSaved: (n) => `حُفظ فريق "${n}". تجده في مشروع جديد.`,
   memoryTitle: 'ذاكرة الفريق', memoryHint: 'ما يتذكره الفريق عنك وعن هذا المشروع. يقرؤونه قبل كل عمل.', memoryEmpty: 'لا شيء بعد. يضيف الفريق ملاحظات هنا عندما تصحح لهم.', note: 'ملاحظة', newNote: 'ملاحظة جديدة', noteEx: 'استخدموا كلمات بسيطة دائماً', add: 'أضف', memoryWhere: 'محفوظة في مشروعك باسم ‎.company/memory.md. لا تكتب كلمات مرور هنا.',
@@ -172,8 +186,8 @@ export const JOBS = {
   'vfx-editor': ['Video Editor', 'Cuts the video and adds effects', 'محرر الفيديو', 'يقص الفيديو ويضيف المؤثرات'],
   'sound-producer': ['Sound Producer', 'Makes music and sound', 'منتج الصوت', 'يصنع الموسيقى والصوت'],
 };
-export const TITLES = { chihiro: ['Motion Designer', 'Makes the screens move', 'مصمم الحركة', 'يحرّك الشاشات'] };
-export const NAMES = { Elena: 'إيلينا', Maya: 'مايا', Marcus: 'ماركوس', Leo: 'ليو', Devon: 'ديفون', Nora: 'نورا', Sora: 'سورا', Kiki: 'كيكي', Chihiro: 'شيهيرو', Haku: 'هاكو', Pazu: 'بازو', Mei: 'مي', Howl: 'هاول', Sophie: 'صوفي', Fio: 'فيو', Ashitaka: 'أشيتاكا', San: 'سان', Marco: 'ماركو', Lin: 'لين', Nausicaa: 'ناوسيكا', Curtis: 'كورتيس', Sheeta: 'شيتا', Yubaba: 'يوبابا', Arrietty: 'أرييتي' };
+export const TITLES = { solo: ['One agent', 'Builds everything alone, to compare', 'وكيل واحد', 'يبني كل شيء وحده للمقارنة'], chihiro: ['Motion Designer', 'Makes the screens move', 'مصمم الحركة', 'يحرّك الشاشات'] };
+export const NAMES = { Elena: 'إيلينا', Maya: 'مايا', Marcus: 'ماركوس', Leo: 'ليو', Devon: 'ديفون', Nora: 'نورا', Sora: 'سورا', Kiki: 'كيكي', Chihiro: 'شيهيرو', Haku: 'هاكو', Pazu: 'بازو', Mei: 'مي', Howl: 'هاول', Sophie: 'صوفي', Fio: 'فيو', Ashitaka: 'أشيتاكا', San: 'سان', Marco: 'ماركو', Sam: 'سام', Lin: 'لين', Nausicaa: 'ناوسيكا', Curtis: 'كورتيس', Sheeta: 'شيتا', Yubaba: 'يوبابا', Arrietty: 'أرييتي' };
 // The built in steps, by the start of their English title: [plain English, Arabic, done when (English), done when (Arabic)]
 export const STEPS = [
   ['Agree on the coffee', 'Agree on the coffee shop plan', 'اتفق على خطة المقهى', ['The first version is clear', 'Everyone knows their job'], ['النسخة الأولى واضحة', 'الجميع يعرف عمله']],
@@ -188,6 +202,20 @@ export const STEPS = [
   ['Core application', 'Build the main parts', 'ابنِ الأجزاء الرئيسية', ['The main path works start to end', 'No errors while using it'], ['المسار الرئيسي يعمل من البداية للنهاية', 'لا أخطاء أثناء الاستخدام']],
   ['Playable core', 'Make the game playable', 'اجعل اللعبة قابلة للعب', ['You can win and lose', 'The first level looks finished'], ['يمكنك الفوز والخسارة', 'المرحلة الأولى تبدو مكتملة']],
   ['Script, motion', 'Make the video with sound', 'اصنع الفيديو مع الصوت', ['The scenes are approved', 'The final video is saved'], ['المشاهد معتمدة', 'الفيديو النهائي محفوظ']],
+  ['Job: frontend-dev', 'Build the pages', 'ابنِ الصفحات', ['It works on a phone and a computer'], ['تعمل على الهاتف والحاسوب']],
+  ['Job: backend-dev', 'Build the accounts and data', 'ابنِ الحسابات والبيانات', ['Data is saved and comes back'], ['تُحفظ البيانات وتعود']],
+  ['Job: designer', 'Design the look', 'صمم الشكل', ['Colours, letters and main screens fit together'], ['الألوان والخطوط والشاشات متناسقة']],
+  ['Job: kiki', 'Make the logo and style', 'اصنع الشعار والأسلوب', ['The logo works small and big'], ['الشعار واضح صغيراً وكبيراً']],
+  ['Job: chihiro', 'Make the screens move', 'حرّك الشاشات', ['Movement feels smooth'], ['الحركة سلسة']],
+  ['Job: gameplay-dev', 'Make the game playable', 'اجعل اللعبة قابلة للعب', ['You can win and lose'], ['يمكنك الفوز والخسارة']],
+  ['Job: game-designer', 'Write the rules of the game', 'اكتب قواعد اللعبة', ['Anyone understands the rules'], ['يفهم أي شخص القواعد']],
+  ['Job: game-artist', 'Draw the characters and places', 'ارسم الشخصيات والأماكن', ['The first level looks finished'], ['المرحلة الأولى تبدو مكتملة']],
+  ['Job: video-director', 'Write the video, scene by scene', 'اكتب الفيديو مشهداً مشهداً', ['Every scene has a purpose'], ['لكل مشهد هدف']],
+  ['Job: vfx-editor', 'Make the video', 'اصنع الفيديو', ['The final video is saved'], ['الفيديو النهائي محفوظ']],
+  ['Job: sound-producer', 'Make the music and sound', 'اصنع الموسيقى والصوت', ['The sound is clear and not too loud'], ['الصوت واضح وغير مرتفع']],
+  ['Job: sec-auditor', 'Look for weak spots', 'ابحث عن نقاط الضعف', ['No serious problem is left'], ['لا تبقى مشكلة خطيرة']],
+  ['Job: po', 'Decide what matters most', 'قرر ما هو الأهم', ['The first version is clear'], ['النسخة الأولى واضحة']],
+  ['Job: architect', 'Decide how the parts fit together', 'قرر كيف تترابط الأجزاء', ['Shared pieces are agreed'], ['الأجزاء المشتركة متفق عليها']],
   ['Full QA', 'Check everything before you get it', 'افحص كل شيء قبل التسليم', ['All tests pass', 'It looks and works right'], ['كل الاختبارات ناجحة', 'يبدو ويعمل كما يجب']],
 ];
 
@@ -200,8 +228,8 @@ export const HOUSES = {
 // Ready made teams: the questions are already answered, only the idea is missing
 const crew = (...ids) => ids.map((id) => ({ id }));
 export const READY = [
-  { id: 'small-site', name: ['Small website', 'موقع صغير'], answers: { projectType: 'software', deliverables: ['web_app', 'ui_design_system'], scope: 'mvp' }, people: crew('pm', 'frontend-dev', 'qa-verifier', 'designer') },
-  { id: 'app', name: ['App with accounts', 'تطبيق بحسابات'], answers: { projectType: 'software', deliverables: ['web_app', 'backend_api', 'ui_design_system'], scope: 'production' }, people: crew('pm', 'architect', 'frontend-dev', 'backend-dev', 'qa-verifier', 'designer') },
-  { id: 'game', name: ['Small game', 'لعبة صغيرة'], answers: { projectType: 'game', deliverables: ['playable_game', '3d_art_levels', 'audio_post'], scope: 'production' }, people: crew('pm', 'qa-verifier', 'game-designer', 'gameplay-dev', 'game-artist', 'sound-producer') },
-  { id: 'video', name: ['Short video', 'فيديو قصير'], answers: { projectType: 'video', deliverables: ['promo_video', 'audio_post'], scope: 'mvp' }, people: crew('pm', 'video-director', 'vfx-editor', 'sound-producer') },
+  { id: 'small-site', name: ['Small website', 'موقع صغير'], answers: { projectType: 'software', deliverables: ['web_app', 'ui_design_system'], scope: 'mvp' }, people: crew('pm', 'frontend-dev', 'designer') },
+  { id: 'app', name: ['App with accounts', 'تطبيق بحسابات'], answers: { projectType: 'software', deliverables: ['web_app', 'backend_api'], scope: 'production' }, people: crew('pm', 'frontend-dev', 'backend-dev', 'qa-verifier') },
+  { id: 'game', name: ['Small game', 'لعبة صغيرة'], answers: { projectType: 'game', deliverables: ['playable_game', '3d_art_levels', 'audio_post'], scope: 'production' }, people: crew('pm', 'gameplay-dev', 'game-artist', 'sound-producer', 'qa-verifier') },
+  { id: 'video', name: ['Short video', 'فيديو قصير'], answers: { projectType: 'video', deliverables: ['promo_video', 'audio_post'], scope: 'mvp' }, people: crew('pm', 'vfx-editor', 'sound-producer') },
 ];

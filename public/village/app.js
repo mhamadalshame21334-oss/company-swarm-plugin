@@ -2,6 +2,7 @@
 import { GRILL_QUESTIONS, recommendStaffing } from '../js/staffing-advisor.js';
 import { OfficeAudioEngine } from '../js/audio-engine.js';
 import { connect } from './link.js';
+import { fitTeam } from './team.js';
 import { createRoomView } from './view3d.js';
 import { WORDS, BUILDINGS, JOBS, TITLES, NAMES, STEPS, READY } from './words.js';
 
@@ -15,7 +16,7 @@ const PLACE = { loft_hq: 'office', bakery_cafe: 'bakery', greenhouse: 'green', t
 const LOOKS = {
   pm: 'office-4', po: 'office-1', 'frontend-dev': 'office-3', 'backend-dev': 'office-0', architect: 'office-2', 'qa-verifier': 'x-office-front',
   designer: 'bakery-1', kiki: 'bakery-2', chihiro: 'bakery-0', 'game-designer': 'green-2', 'gameplay-dev': 'green-1', 'game-artist': 'green-0',
-  'video-director': 'station-1', 'vfx-editor': 'station-4', 'sound-producer': 'station-2',
+  solo: 'x-botanist-front', 'video-director': 'station-1', 'vfx-editor': 'station-4', 'sound-producer': 'station-2',
 };
 // People that stand free of their painting, so they can work anywhere
 const FREE = ['x-office-front', 'x-baker-front', 'x-botanist-front', 'office-3', 'office-4', 'bakery-0', 'bakery-3', 'green-0', 'green-3', 'station-0', 'station-1', 'station-2', 'station-3'];
@@ -44,7 +45,8 @@ const companyName = (c) => {
   return stock.includes(c.name) ? pair(BUILDINGS[c.template], 0) || c.name : c.name;
 };
 const purposeOf = (c) => pair(BUILDINGS[c.template], 1) || c.purpose || '';
-const stepRow = (title = '') => STEPS.find((r) => title.startsWith(r[0]));
+// In a real project only the simple plan's own steps are looked up, so a step Claude wrote is never replaced
+const stepRow = (title = '') => STEPS.find((r) => (snap?.mode === 'demo' ? title.startsWith(r[0]) : title === r[0]));
 const stepTitle = (t) => { const r = stepRow(t); return r ? r[lang === 'ar' ? 2 : 1] : t; };
 const stepDone = (s) => { const r = stepRow(s.title); return r ? r[lang === 'ar' ? 4 : 3] : s.acceptance || []; };
 // What somebody is doing right now, in plain words
@@ -145,15 +147,15 @@ function stateNow() { // one word about how things are, and a longer line when t
   if (lost || !snap.connected) return ['closed', snap.phase === 'empty' && !lost ? w.tell.opening : w.tell.closed];
   if (snap.trouble?.k === 'plan') return ['plan', w.tell.plan(snap.planUsage?.fiveReset ? clockOf(snap.planUsage.fiveReset * 1000) : '')];
   if (snap.trouble) return ['resting', `${w.tell.error} ${snap.trouble.text || ''}`];
-  if (snap.questions.length) return ['ask', ''];
-  if (snap.resting && (snap.waitingWords || snap.phase === 'ready')) return ['resting', w.tell.resting];
+  if (snap.questions.length) return ['ask', '']; if (snap.stopped) return ['resting', w.tell.stopped];
+  if (snap.resting && (snap.waitingWords || snap.phase === 'ready' || snap.draft?.status === 'asked')) return ['resting', w.tell.resting];
   if (snap.phase === 'running') return [snap.resting && !agents().some((a) => a.run) ? 'resting' : 'live', ''];
   return ['ready', ''];
 }
 const clockOf = (ts) => new Date(ts).toLocaleTimeString(w.locale, { hour: 'numeric', minute: '2-digit' });
 function paintTop() {
   const all = steps(); const n = all.filter((s) => s.status === 'done').length; const demo = snap.mode !== 'live'; const [state, line] = stateNow();
-  $('top').innerHTML = `<div class="sign"><h1>${esc(snap.project?.name)}</h1>
+  $('top').innerHTML = `<div class="sign"><h1 dir="auto">${esc(snap.project?.name)}</h1>
       <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${all.length}" aria-valuenow="${n}"><i style="width:${all.length ? (n / all.length) * 100 : 0}%"></i></div>
       <p>${esc(all.length ? w.done(n, all.length) : w.noPlan)} <span class="chip ${state}" title="${esc(demo ? w.demoHint : '')}">${w.state[state]}</span></p></div>
     <div class="tools">${demo ? `<button class="tool play" data-act="play">${icon(snap.playing ? 'pause' : 'play')}<span>${snap.playing ? w.pause : w.run}</span></button>` : ''}
@@ -164,14 +166,14 @@ function paintTop() {
 }
 
 // ---------- cards: the team needs an answer ----------
-const cardText = (q) => (q.kind === 'question' ? q.text : q.kind === 'limit' ? w.limitAsk(q.what === 'five' ? `${snap.limit.five}%` : num(snap.limit.tokens)) : w.risk[q.risk] || w.risk.any);
+const cardText = (q) => (q.kind === 'question' ? q.text : q.kind === 'limit' ? w.limitAsk(q.what === 'five' ? `${snap.limit.five}%` : num(snap.limit.tokens)) : (q.service ? w.askService(q.service) : w.risk[q.risk] || w.risk.any));
 function paintCards() {
   const list = snap.questions || []; const el = $('cards'); document.title = `${list.length ? `(${list.length}) ` : ''}${snap.project?.name || 'Company'}`;
   const typed = Object.fromEntries([...el.querySelectorAll('input')].map((i) => [i.dataset.id, i.value])); const at = el.contains(document.activeElement) && document.activeElement.dataset.id;
   el.innerHTML = list.slice(0, 3).map((q) => {
-    const a = snap.agents[q.worker]; const buttons = q.kind === 'question' ? (q.options || []).map((o, i) => [o.id, o.label || o.id, i ? '' : 'go']) : q.kind === 'limit' ? [['more', w.more(q.what === 'five' ? `${q.more}%` : num(q.more)), 'go'], ['stop', w.stop, '']] : [['yes', w.yes, 'go'], ['no', w.no, '']];
+    const a = snap.agents[q.worker]; const buttons = q.kind === 'question' ? (q.options || []).map((o, i) => [o.id, o.label || o.id, i ? '' : 'go']) : q.kind === 'limit' ? [['more', w.more(q.what === 'five' ? `${q.more}%` : num(q.more)), 'go'], ['stop', w.stop, '']] : [['yes', w.yes, 'go'], ...(q.always ? [['always', w.always2, '']] : []), ['no', w.no, '']];
     return `<article class="card" role="alertdialog" aria-label="${esc(cardText(q))}"><header>${a ? faceOf(a) : ''}<p><b>${esc(a ? nameOf(a) : 'Claude')}</b><small>${w.asks[q.kind] || ''}</small></p></header><h3>${esc(cardText(q))}</h3>
-      ${q.kind === 'permission' && q.text ? `<p>${esc(q.text)}</p>` : ''}${q.detail ? `<pre dir="ltr">${esc(q.detail)}</pre>` : ''}
+      ${q.kind === 'permission' && q.text ? `<p>${esc(q.text)}</p>` : ''}${q.risks?.length > 1 ? `<ul class="plain">${q.risks.slice(1).map((k) => `<li>${w.risk[k]}</li>`).join('')}</ul>` : ''}${q.detail ? `<pre dir="ltr">${esc(q.detail)}</pre>` : ''}
       <div class="acts">${buttons.map(([k, t, c]) => `<button class="btn ${c}" data-act="reply" data-id="${esc(q.id)}" data-say="${esc(k)}">${esc(t)}</button>`).join('')}</div>
       ${q.kind === 'question' ? `<form class="send" data-form="reply" data-id="${esc(q.id)}"><input name="message" data-id="${esc(q.id)}" autocomplete="off" maxlength="600" value="${esc(typed[q.id] || '')}" placeholder="${esc(w.ownAnswer)}" aria-label="${esc(w.ownAnswer)}"><button class="btn">${w.send}</button></form>` : ''}</article>`;
   }).join(''); if (at) el.querySelector(`input[data-id="${CSS.escape(at)}"]`)?.focus();
@@ -198,15 +200,17 @@ function paintDock() {
 // ---------- panels ----------
 const tierPick = (value, attrs) => `<select ${attrs} aria-label="${w.power}">${Object.keys(TIERS).map((t) => `<option value="${t}" ${tierOf(value) === t ? 'selected' : ''}>${w.tier[t]}</option>`).join('')}</select>`;
 const picture = (art, extra = '') => `<span class="pic" style="background-image:url(./art/${art}.webp)">${extra}</span>`;
-const QUESTIONS = GRILL_QUESTIONS.map((q) => ({ id: q.id, type: q.type, options: (q.options || []).map((o) => o.id) }));
+const QUESTIONS = [...GRILL_QUESTIONS.filter((q) => q.id !== 'leadership').map((q) => ({ id: q.id, type: q.type, options: (q.options || []).map((o) => o.id) })), { id: 'team', type: 'single', options: ['auto', 'small', 'full_team'] }];
 const TYPE_ART = { software: 'office', design: 'bakery', game: 'green', video: 'station', full_launch: 'cottage' };
 const USUAL = { software: ['web_app', 'backend_api'], game: ['playable_game', '3d_art_levels'], video: ['promo_video', 'audio_post'], design: ['ui_design_system'], full_launch: ['web_app', 'ui_design_system', 'playable_game', 'promo_video'] };
-const freshDraft = () => ({ at: 0, team: null, limit: { ...snap.limit }, ask: { ...snap.ask }, answers: { goal: '', projectType: 'software', deliverables: null, scope: 'mvp', budget: 'balanced', leadership: 'shared_hq' }, plan: null });
-const answersNow = () => ({ ...draft.answers, deliverables: draft.answers.deliverables || USUAL[draft.answers.projectType] });
+// The first limit: a quarter of the 5 hours. Without the plan bar, a number of tokens does that job.
+const firstLimit = () => (snap.limit.tokens || snap.limit.five ? { ...snap.limit } : { tokens: snap.planUsage ? 0 : 1000000, five: 25 });
+const freshDraft = () => ({ at: 0, team: null, compare: false, limit: firstLimit(), ask: { ...snap.ask }, answers: { goal: '', projectType: 'software', deliverables: null, scope: 'mvp', budget: 'balanced', team: 'auto' }, plan: null });
+const answersNow = () => ({ leadership: 'shared_hq', ...draft.answers, team: draft.answers.team === 'full_team' ? 'full' : draft.answers.team, deliverables: draft.answers.deliverables || USUAL[draft.answers.projectType] });
 
 const PANELS = {
   project() {
-    draft ||= freshDraft();
+    draft ||= freshDraft(); if (draft.wait) return writing();
     if (draft.plan) return review();
     const q = QUESTIONS[draft.at]; const a = answersNow(); const [title, hint] = w.q[q.id];
     let body;
@@ -222,11 +226,11 @@ const PANELS = {
       foot: `${draft.at ? `<button class="btn plain" data-act="q-back">${w.back}</button><button class="btn plain push" data-act="q-skip">${w.choose}</button>` : '<span class="push"></span>'}<button class="btn go" data-act="q-next">${draft.team ? w.seePlan : w.next}</button>` };
   },
   plan() {
-    return { title: w.planTitle, hint: w.done(steps().filter((s) => s.status === 'done').length, steps().length), wide: true, body: `<div class="board">${COLS.map((c) => {
+    return { title: w.planTitle, hint: w.done(steps().filter((s) => s.status === 'done').length, steps().length), wide: true, body: `${snap.undone ? `<p class="note">${w.undone} <button class="btn small" data-act="redo" ${snap.quiet ? '' : 'disabled'}>${w.redo}</button></p>` : ''}${snap.savesOff ? `<p class="tip">${w.noUndo}</p>` : snap.points?.length ? `<p class="tip">${w.undoTip}</p>` : ''}<div class="board">${COLS.map((c) => {
       const list = steps().filter((s) => (COLS.includes(s.status) ? s.status : 'backlog') === c);
       return `<section class="${c}"><h3>${w.col[c]} <em>${list.length}</em></h3>${list.map((s) => {
         const a = snap.agents[s.owner];
-        return `<article><h4>${esc(stepTitle(s.title))}</h4><p>${w.doneWhen}</p><ul>${stepDone(s).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${a ? `<button class="mini" data-act="who" data-id="${esc(a.id)}">${faceOf(a)}${esc(nameOf(a))}</button>` : ''}</article>`;
+        return `<article data-step="${esc(s.id)}"><h4>${esc(stepTitle(s.title))}</h4>${stepDone(s).length ? `<p>${w.doneWhen}</p><ul>${stepDone(s).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${a ? `<button class="mini" data-act="who" data-id="${esc(a.id)}">${faceOf(a)}${esc(nameOf(a))}</button>` : ''}${undoButton(s)}</article>`;
       }).join('') || `<p class="none">${w.empty}</p>`}</section>`;
     }).join('')}</div>` };
   },
@@ -256,10 +260,10 @@ const PANELS = {
   cost() {
     const r = report(); const all = Math.max(1, r.totals.totalTokens); const limits = snap.planUsage;
     const line = (label, tokens, pic) => `<div class="line">${pic}<span><b>${esc(label)}</b><i class="meter"><i style="width:${Math.max(2, (tokens / all) * 100)}%"></i></i></span><em>${percent((tokens / all) * 100)}</em></div>`;
-    const gauge = (label, n, back, stop) => (n == null ? '' : `<div class="gauge"><p><b>${label}</b><em>${percent(n)}</em></p><i class="meter"><i style="width:${Math.min(100, n)}%"></i>${stop ? `<s style="inset-inline-start:${stop}%"></s>` : ''}</i>${back ? `<small>${w.resets(new Date(back * 1000).toLocaleString(w.locale, back * 1000 - Date.now() > 8e7 ? { weekday: 'long', hour: 'numeric', minute: '2-digit' } : { hour: 'numeric', minute: '2-digit' }))}</small>` : ''}</div>`);
-    return { title: w.costTitle, hint: w.noKey, body: `${snap.mode === 'live' ? '' : `<p class="note">${w.demoHint}</p>`}${limits ? gauge(w.five, limits.five, limits.fiveReset, snap.limit.five) + gauge(w.week, limits.week, limits.weekReset) : `<p class="note">${w.noPlanBar}</p>`}${limitPick(snap.limit, 'limit')}
+    const gauge = (label, n, back, stop) => (n == null ? '' : `<div class="gauge"><p><b>${label}</b><em>${percent(n)}</em></p><i class="meter"><i style="width:${Math.min(100, n)}%"></i>${stop ? `<s style="inset-inline-start:${Math.min(99, stop)}%"></s>` : ''}</i>${back ? `<small>${w.resets(new Date(back * 1000).toLocaleString(w.locale, back * 1000 - Date.now() > 8e7 ? { weekday: 'long', hour: 'numeric', minute: '2-digit' } : { hour: 'numeric', minute: '2-digit' }))}</small>` : ''}</div>`);
+    return { title: w.costTitle, hint: w.noKey, body: `${snap.mode === 'live' ? '' : `<p class="note">${w.demoHint}</p>`}${limits ? gauge(w.thisProject, snap.spentFive, 0, snap.limit.five) + gauge(w.five, limits.five, limits.fiveReset) + gauge(w.week, limits.week, limits.weekReset) : `<p class="note">${w.noPlanBar}</p>`}${limitPick(snap.limit, 'limit')}
       <div class="sums two"><p><b>${num(r.totals.totalTokens)}</b>${w.tokens}</p><p><b>${num(r.totals.toolCalls)}</b>${w.tools}</p></div><p class="tip">${w.tokensHint}</p>
-      <h3 class="group">${w.byBuilding}</h3>${r.companies.map((c) => line(companyName(snap.companies[c.companyId] || { name: c.companyName }), c.totalTokens, `<img src="./art/${artOfPlace(snap.companies[c.companyId])}.webp" alt="">`)).join('')}
+      ${repeats()}<h3 class="group">${w.byBuilding}</h3>${r.companies.map((c) => line(companyName(snap.companies[c.companyId] || { name: c.companyName }), c.totalTokens, `<img src="./art/${artOfPlace(snap.companies[c.companyId])}.webp" alt="">`)).join('')}
       <h3 class="group">${w.byPerson}</h3>${r.agents.map((a) => line(`${nameOf(a)}${a.archived ? ` (${w.former})` : ''} · ${w.tier[tierOf(a.llmModel)]}`, a.totalTokens || 0, a.archived ? '<i class="face"></i>' : faceOf({ id: a.agentId }))).join('')}` };
   },
   news() {
@@ -275,7 +279,7 @@ const PANELS = {
   result() {
     const r = snap.result; const files = Object.entries(snap.files || {}).sort((a, b) => (a[1].ts < b[1].ts ? 1 : -1)); const url = (f) => (snap.resultUrl ? snap.resultUrl + f.split(/[\\/]/).map(encodeURIComponent).join('/') : '');
     const link2 = r?.open ? (/^https?:/.test(r.open) ? r.open : url(r.open)) : ''; const view = r?.page ? `srcdoc="${esc(r.page)}" sandbox=""` : link2 ? `src="${esc(link2)}" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` : '';
-    return { title: r ? r.title : w.resultTitle, hint: r ? w.resultDone : w.resultNone, wide: !!view, body: `${view ? `<iframe class="show" title="${esc(r.title)}" ${view}></iframe>` : ''}${link2 ? `<p class="acts"><a class="btn go" href="${esc(link2)}" target="_blank" rel="noopener">${w.openBig}</a></p>` : ''}${r ? `<div class="words">${esc(r.summary)}</div>` : ''}
+    return { title: r ? r.title : w.resultTitle, hint: r ? w.resultDone : snap.compare ? '' : w.resultNone, wide: !!view, body: `${view ? `<iframe class="show" title="${esc(r.title)}" ${view}></iframe>` : ''}${link2 ? `<p class="acts"><a class="btn go" href="${esc(link2)}" target="_blank" rel="noopener">${w.openBig}</a></p>` : ''}${r ? `<div class="words">${esc(r.summary)}</div>` : ''}${versus(url)}${r ? receipt() : ''}
       <h3 class="group">${w.filesTitle} · ${files.length}</h3>${files.slice(0, 80).map(([f, x]) => { const a = snap.agents[x.by]; return `<p class="file">${a ? faceOf(a) : '<i class="face"></i>'}<span dir="ltr">${url(f) ? `<a href="${esc(url(f))}" target="_blank" rel="noopener">${esc(f)}</a>` : esc(f)}</span><time>${clockOf(x.ts)}</time></p>`; }).join('') || `<p class="none">${w.empty}</p>`}`,
       foot: r ? `<button class="btn plain" data-act="change">${w.askChange}</button><span class="push"></span><button class="btn go" data-act="dock" data-id="project">${w.nextProject}</button>` : '' };
   },
@@ -323,31 +327,68 @@ const answerTeam = (x) => ({ ...draft.answers, ...x.answers });
 const allTeams = () => [...(snap.teams || []), ...READY.map((x) => ({ ...x, name: x.name[lang === 'ar' ? 1 : 0] }))];
 const lookOf = (m) => m.look || LOOKS[m.id] || FREE[(m.id || '').length % FREE.length];
 function makePlan() {
-  const team = draft.team && allTeams().find((x) => x.id === draft.team); const p = recommendStaffing(team ? answerTeam(team) : answersNow());
+  const team = draft.team && allTeams().find((x) => x.id === draft.team); const a = team ? { ...answersNow(), ...answerTeam(team), team: 'auto' } : answersNow(); const p = recommendStaffing(a);
   if (team?.departments) { // a team the person saved: exactly those people and buildings
-    p.departments = [p.departments[0], ...team.departments.map((d) => ({ ...d, enabled: true }))]; p.agents = team.people.map((m) => ({ ...m, enabled: true }));
-  } else if (team) { const on = new Set(team.people.map((m) => m.id)); p.agents.forEach((a) => { a.enabled = on.has(a.id); }); p.departments.forEach((d) => { d.enabled = d.id === 'main-hq' || p.agents.some((a) => a.enabled && a.companyId === d.id); }); }
+    p.departments = [p.departments[0], ...team.departments.map((d) => ({ ...d, enabled: true }))]; p.agents = team.people.map((m) => ({ ...m, enabled: true })); const own = p.agents.map((m) => m.llmModel); fitTeam(p, a, p.agents.map((m) => m.id)); p.agents.forEach((m, i) => { m.llmModel = own[i]; });
+  } else fitTeam(p, a, team && team.people.map((m) => m.id));
   const idea = draft.answers.goal.trim().split(/[,.\n،]/)[0].replace(/^(please |i want |build |make |create )?(an? |the |my )?/i, ''); let name = idea.slice(0, 40); if (idea.length > 40) name = name.replace(/\s+\S*$/, ''); if (name) p.projectName = name[0].toUpperCase() + name.slice(1);
-  p.agents.forEach((a) => { a.name = a.name.replace(/ \(.*\)$/, ''); a.llmModel = TIERS[tierOf(a.llmModel)]; a.brief = a.brief?.replace(/ for ".*"$/, ''); });
-  draft.plan = p;
+  p.agents.forEach((a) => { a.name = a.name.replace(/ \(.*\)$/, ''); a.brief = a.brief?.replace(/ for ".*"$/, ''); });
+  // Claude reads the project and writes the real steps. Without it, or when the team is busy, this simple plan is used.
+  if (link.live && snap.connected && !agents().some((x) => x.run)) { draft.base = p; draft.wait = true; draft.stamp = null; draft.asked = send('ask_plan', { payload: spoken(p), extra: { goal: draft.answers.goal, answers: a, lang, limit: draft.limit, ask: draft.ask } }); } else draft.plan = p;
+}
+// The steps in the person's own language, for Claude and for the board
+const spoken = (p) => ({ ...p, stories: p.stories.map((s) => ({ ...s, acceptance: stepDone(s), title: stepTitle(s.title) })) });
+function writing() {
+  const at = snap.draft?.status === 'reading' ? 1 : 0; const pm = snap.agents.pm;
+  return { title: w.planning, hint: w.planningHint, body: `<ul class="waits">${w.planWait.map((t, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}">${esc(t)}</li>`).join('')}</ul>${snap.resting && at === 0 ? `<p class="note">${w.tell.resting}</p>` : ''}${pm?.act?.f && at ? `<p class="tip">${esc(busyWith(pm))}</p>` : ''}`, foot: `<button class="btn plain" data-act="q-back">${w.back}</button><span class="push"></span><button class="btn" data-act="plan-skip">${w.planSkip}</button>` };
+}
+/** Claude's plan arrived, or the page was opened again while a plan is waiting. */
+function planArrives() {
+  const d = snap.draft; if (!d || !link.live) return;
+  if (!draft && d.extra) draft = { ...freshDraft(), at: QUESTIONS.length - 1, limit: d.extra.limit || firstLimit(), ask: { ...snap.ask, ...d.extra.ask }, answers: { ...freshDraft().answers, ...d.extra.answers, goal: d.extra.goal, team: d.extra.answers?.team === 'full' ? 'full_team' : d.extra.answers?.team || 'auto' }, base: d.payload, wait: true };
+  if (d.status !== 'ready' || !draft?.wait) return;
+  draft.wait = false; draft.plan = { ...structuredClone(d.payload), size: d.size, why: d.why }; if (open !== 'project') { toast(w.planReady); if (!open) show('project'); }
+}
+const tenth = (n) => Math.round(n * 10) / 10;
+/** What was done twice, counted by the village. */
+function repeats() {
+  const r = snap.receipt; if (!r?.tokens) return ''; const list = [r.leading && w.repeats.leading(percent((r.leading / r.tokens) * 100)), r.again && w.repeats.again(num(r.again)), r.sharedFiles && w.repeats.shared(r.sharedFiles), r.sentBack && w.repeats.back(r.sentBack), r.freshStarts && w.repeats.fresh(r.freshStarts)].filter(Boolean);
+  return `<h3 class="group">${w.repeated}</h3>${list.length ? `<ul class="plain">${list.map((t) => `<li>${t}</li>`).join('')}</ul>` : `<p class="tip">${w.noRepeats}</p>`}`;
+}
+function receipt() {
+  const r = snap.receipt; if (!r?.tokens) return '';
+  return `<section class="receipt"><h3 class="group">${w.receipt}</h3><p class="tip">${snap.mode === 'live' ? w.receiptHint : w.demoHint}</p><div class="sums ${r.five == null ? 'two' : ''}"><p><b>${num(r.tokens)}</b>${w.tokens}</p>${r.five == null ? '' : `<p><b><bdi>${tenth(r.five)}%</bdi></b>${w.ofFive}</p>`}<p><b>${r.minutes}</b>${w.minutes}</p></div>
+    ${r.people.map((a) => `<div class="line">${snap.agents[a.id] ? faceOf(a) : '<i class="face"></i>'}<span><b>${esc(nameOf(a))}</b><i class="meter"><i style="width:${Math.max(2, (a.tokens / r.tokens) * 100)}%"></i></i></span><em>${num(a.tokens)}</em></div>`).join('')}${repeats()}</section>`;
+}
+/** The same idea built by one agent and by the team, side by side. */
+function versus(url) {
+  const c = snap.compare; if (!c) return ''; const { one, team } = c.rounds;
+  const card = (name, r) => `<article class="round"><h4>${name}</h4>${!r ? `<p class="tip">${w.notYet}</p>` : !r.done ? `<p class="tip">${w.running}</p>` : `<p><b>${num(r.tokens)}</b> ${w.tokensOf}</p>${r.five == null ? '' : `<p><b><bdi>${tenth(r.five)}%</bdi></b> ${w.ofFive}</p>`}<p><b>${r.minutes}</b> ${w.minutes}</p>${r.checks ? `<p>${w.checks(r.passed, r.checks)}</p>` : ''}${r.note ? `<p class="tip">${esc(r.note)}</p>` : ''}${r.open ? `<a class="btn small" href="${esc(/^https?:/.test(r.open) ? r.open : url(r.open))}" target="_blank" rel="noopener">${w.openThis}</a>` : ''}`}</article>`;
+  return `<h3 class="group">${w.compareTitle}</h3><div class="two rounds">${card(w.one, one)}${card(w.theTeam, team)}</div>${one?.done && team?.done && one.tokens ? `<p class="note">${w.verdict(tenth(team.tokens / one.tokens))}</p>` : ''}`;
+}
+/** Undo for a step that has a save point. */
+function undoButton(s) {
+  const i = (snap.points || []).findIndex((p) => p.step === s.id); if (i < 0 || s.status === 'backlog') return '';
+  return `<button class="btn small plain undo" data-act="undo" data-id="${esc(s.id)}" ${snap.quiet ? '' : `disabled title="${w.undoBusy}"`}>${sure === `undo:${s.id}` ? w.undoSure(snap.points.length - i) : w.undo}</button>`;
 }
 const askPick = (ask, name) => `<div class="asks">${['delete', 'install', 'online', 'outside'].map((k) => `<label class="check"><input type="checkbox" name="${name}" data-id="${k}" ${ask[k] ? 'checked' : ''}><span><b>${w.askFor[k][0]}</b><small>${w.askFor[k][1]}</small></span></label>`).join('')}</div>`;
-const LIMITS = [0, 200000, 500000, 1000000, 2000000, 5000000]; const PARTS = [0, 25, 50, 75, 90];
+const LIMITS = [0, 200000, 500000, 1000000, 2000000, 5000000]; const PARTS = [0, 10, 25, 50, 75, 100];
 const limitPick = (l, name) => `<div class="two"><label>${w.limitTokens}<select name="${name}" data-id="tokens">${[...new Set([...LIMITS, l.tokens])].sort((a, b) => a - b).map((n) => `<option value="${n}" ${l.tokens === n ? 'selected' : ''}>${n ? `${num(n)} ${w.tokens}` : w.noLimit}</option>`).join('')}</select></label><label>${w.limitFive}<select name="${name}" data-id="five">${[...new Set([...PARTS, l.five])].sort((a, b) => a - b).map((n) => `<option value="${n}" ${l.five === n ? 'selected' : ''}>${n ? `${n}%` : w.noLimit}</option>`).join('')}</select></label></div><p class="tip">${w.limitHint}</p>`;
 const post = (m) => { const a = snap.agents[m.from]; return `<div class="post">${a ? faceOf(a) : '<i class="face"></i>'}<div><b>${esc(a ? nameOf(a) : 'Claude')}</b> <time>${clockOf(m.ts)}</time><p>${esc(newsText(m))}</p></div></div>`; };
 const inPlan = () => { const on = new Set(draft.plan.departments.filter((d) => d.enabled !== false).map((d) => d.id)); return draft.plan.agents.filter((a) => a.enabled !== false && on.has(a.companyId)); };
 function review() {
-  const p = draft.plan; const n = inPlan().length; const unit = { lean: 0.35, balanced: 0.72, full: 1.35 }[draft.answers.budget];
+  const p = draft.plan; const n = inPlan().length; const makers = inPlan().filter((a) => a.id !== 'pm').length + (draft.compare ? 2 : 0);
   const arch = { product_hq: 'office', ui_ux_agency: 'bakery', game_dev_studio: 'green', video_dev_studio: 'station', security_firm: 'tower' };
-  return { title: w.review, hint: w.reviewHint, wide: true, body: `<label>${w.projectName}<input name="plan-name" maxlength="40" value="${esc(p.projectName)}"></label>
+  return { title: w.review, hint: w.reviewHint, wide: true, body: `${p.why ? `<p class="note"><b>${w.size[p.size] || ''}.</b> ${esc(p.why)}</p>` : link.live ? `<p class="note">${w.simplePlan}</p>` : ''}<label>${w.projectName}<input name="plan-name" maxlength="40" value="${esc(p.projectName)}"></label>
     <h3 class="group">${w.buildTitle} · ${w.peopleN(n)}</h3><div class="crew">${p.departments.map((d, i) => {
       const main = d.id === 'main-hq'; const on = main || d.enabled !== false; const team = p.agents.map((a, k) => [a, k]).filter(([a]) => a.companyId === d.id);
       return `<section class="${on ? '' : 'closed'}"><header>${picture(arch[d.template] || 'cottage')}<label class="check"><input type="checkbox" data-act="plan-house" data-id="${i}" ${on ? 'checked' : ''} ${main ? 'disabled' : ''}><span><b>${esc(pair(BUILDINGS[d.template], 0) || d.name)}</b><small>${main ? w.always : esc(pair(BUILDINGS[d.template], 1) || d.purpose)}</small></span></label></header>
-        ${on ? team.map(([a, k]) => `<div class="row"><label class="check"><input type="checkbox" data-act="plan-person" data-id="${k}" ${a.enabled !== false ? 'checked' : ''}>${face(LOOKS[a.id] || FREE[k % FREE.length])}<span><b>${esc(nameOf(a))}</b><small>${esc(jobOf(a))}</small></span></label>${tierPick(a.llmModel, `name="plan-tier" data-id="${k}"`)}</div>`).join('') : ''}</section>`;
+        ${on ? team.map(([a, k]) => `<div class="row"><label class="check"><input type="checkbox" data-act="plan-person" data-id="${k}" ${a.enabled !== false || a.id === 'pm' ? 'checked' : ''} ${a.id === 'pm' ? 'disabled' : ''}>${face(LOOKS[a.id] || FREE[k % FREE.length])}<span><b>${esc(nameOf(a))}</b><small>${esc(a.id === 'pm' ? w.leads : jobOf(a))}</small></span></label>${a.id === 'pm' ? '' : tierPick(a.llmModel, `name="plan-tier" data-id="${k}"`)}</div>`).join('') : ''}</section>`;
     }).join('')}</div>
     <h3 class="group">${w.steps}</h3><ol class="todo">${p.stories.map((s, i) => `<li><input name="plan-step" data-id="${i}" maxlength="120" value="${esc(stepTitle(s.title))}" aria-label="${w.step} ${i + 1}"><button class="x" data-act="plan-cut" data-id="${i}" aria-label="${w.remove}">${icon('shut')}</button></li>`).join('')}</ol><button class="btn small plain" data-act="plan-add">${w.addStep}</button>
-    <h3 class="group">${w.rulesTitle}</h3><p class="tip">${w.rulesHint}</p>${askPick(draft.ask, 'plan-ask')}<h3 class="group">${w.limitTitle}</h3>${limitPick(draft.limit, 'plan-limit')}`,
-    foot: `<button class="btn plain" data-act="q-back">${w.back}</button><span class="push tip">${n > 20 ? w.tooMany : esc(w.estimate(n * unit < 3 ? 's' : n * unit < 9 ? 'm' : 'l'))}</span><button class="btn go" data-act="start" ${n > 20 || !n ? 'disabled' : ''}>${w.start}</button>` };
+    <h3 class="group">${w.rulesTitle}</h3><p class="tip">${w.rulesHint}</p>${askPick(draft.ask, 'plan-ask')}<h3 class="group">${w.limitTitle}</h3>${limitPick(draft.limit, 'plan-limit')}
+    <h3 class="group">${w.compareTitle}</h3><div class="asks one"><label class="check"><input type="checkbox" name="plan-compare" ${draft.compare ? 'checked' : ''}><span><b>${w.compareAsk[0]}</b><small>${w.compareAsk[1]}</small></span></label></div>`,
+    foot: `<button class="btn plain" data-act="q-back">${w.back}</button><span class="push tip">${n > 20 ? w.tooMany : esc(w.estimate(makers < 2 ? 's' : makers < 4 ? 'm' : 'l'))}</span><button class="btn go" data-act="start" ${n > 20 || !n ? 'disabled' : ''}>${w.start}</button>` };
 }
 
 let lastPanel = '';
@@ -355,7 +396,7 @@ function paintPanel() {
   const el = $('panel'); const p = open && PANELS[open]?.();
   document.body.classList.toggle('busy', !!p); document.body.classList.toggle('side', !!p?.side);
   if (!p) { el.hidden = true; lastPanel = ''; if (open === 'who') { open = null; chosen = null; scene?.focus(null); } return; }
-  const key = `${open}|${chosen}|${tab}|${draft?.at}|${!!draft?.plan}`; const same = key === lastPanel; lastPanel = key;
+  const key = `${open}|${chosen}|${tab}|${draft?.at}|${!!draft?.plan}|${!!draft?.wait}`; const same = key === lastPanel; lastPanel = key;
   const f = document.activeElement; const keep = same && el.contains(f) && f.name ? { name: f.name, id: f.dataset.id, value: f.value, a: f.selectionStart, b: f.selectionEnd } : null;
   const act = same && el.contains(f) && f.dataset.act ? [f.dataset.act, f.dataset.id] : null;
   const typed = same && el.querySelector('[name=message]')?.value; const later = same && el.querySelector('[name=later]')?.checked; const scroll = same ? el.querySelector('.body')?.scrollTop : 0;
@@ -389,14 +430,14 @@ const send = (rpc, payload = {}) => link.send(rpc, payload);
 let queued = false;
 function refresh() { // many events can arrive together, paint once
   if (queued) return; queued = true;
-  setTimeout(() => { queued = false; paintTop(); paintDock(); paintCards(); enter(place, true); moods(); if (!['hire', 'project', 'memory', 'result'].includes(open) || lastPhase !== snap.phase) paintPanel(); lastPhase = snap.phase; paintTags(); }, 0);
+  setTimeout(() => { queued = false; paintTop(); paintDock(); paintCards(); enter(place, true); moods(); if (!['hire', 'project', 'memory', 'result'].includes(open) || lastPhase !== phaseKey()) paintPanel(); lastPhase = phaseKey(); paintTags(); }, 0);
 }
-let wanted = null; let lastPhase = '';
+let wanted = null; let lastPhase = ''; const phaseKey = () => [snap.phase, snap.draft?.status, snap.resting && !!draft?.wait, open === 'result' && JSON.stringify([snap.compare, snap.receipt?.people.length])].join();
 function onMessage(msg) {
   if (msg.type === 'lost') { lost = true; paintTop(); return; }
   if (msg.type === 'failed') { toast(msg.error || w.failed); return; }
   lost = false; if (msg.snapshot) snap = msg.snapshot; if (!scene && !document.body.classList.contains('ready')) return;
-  if (msg.event) onEvent(msg.event.type, msg.event.payload || {}); refresh();
+  planArrives(); if (msg.event) onEvent(msg.event.type, msg.event.payload || {}); refresh();
 }
 function onEvent(type, p) {
   if (type === 'agent:spawn' && wanted && p.agent) { const { look, where } = wanted; const { id } = p.agent; wanted = null; if (look) { looks[id] = look; store.set('looks', looks); } setTimeout(() => { enter(where).then(() => speak(id, w.reply.hello(nameOf(snap.agents[id]), companyName(snap.companies[where])))); }, 30); }
@@ -456,8 +497,10 @@ const ACTS = {
     if (!draft.team && draft.at < QUESTIONS.length - 1) draft.at += 1; else makePlan();
     paintPanel();
   },
+  'plan-skip'() { draft.plan = draft.base; draft.wait = false; send('drop_plan'); paintPanel(); },
+  undo(id) { twice(`undo:${id}`, () => { send('undo', { id }); }); }, redo() { send('redo'); },
   'q-skip'() { makePlan(); paintPanel(); },
-  'q-back'() { if (draft.plan) draft.plan = null; else draft.at -= 1; paintPanel(); },
+  'q-back'() { if (draft.wait || snap.draft) send('drop_plan'); if (draft.wait) draft.wait = false; else if (draft.plan) draft.plan = null; else draft.at -= 1; paintPanel(); },
   'plan-house'(i) { keepPlan(); const d = draft.plan.departments[i]; d.enabled = d.enabled === false; draft.plan.agents.forEach((a) => { if (a.companyId === d.id) a.enabled = d.enabled; }); paintPanel(); },
   'plan-person'(i) { keepPlan(); const a = draft.plan.agents[i]; a.enabled = a.enabled === false; paintPanel(); },
   'plan-cut'(i) { keepPlan(); draft.plan.stories.splice(i, 1); paintPanel(); },
@@ -466,8 +509,8 @@ const ACTS = {
     keepPlan(); const plan = draft.plan; const on = new Set(inPlan().map((a) => a.id));
     plan.agents = plan.agents.filter((a) => on.has(a.id)); // people in closed buildings stay home
     plan.stories.forEach((s) => { s.acceptance = stepDone(s); s.title = stepTitle(s.title); s.status = 'backlog'; if (!on.has(s.owner)) s.owner = plan.agents[0].id; }); // from here on in the person's own language
-    plan.agents.forEach((a) => { if (a.look) looks[a.id] = a.look; }); plan.mission = draft.answers.goal; const answers = draft.team ? answerTeam(allTeams().find((x) => x.id === draft.team)) : answersNow();
-    send('apply_staffing', { payload: plan, extra: { goal: draft.answers.goal, answers, lang, limit: draft.limit, ask: draft.ask } }); draft = null; show(null); shown = null; enter('main-hq'); toast(link.live && snap.resting ? w.tell.resting : w.started);
+    plan.agents.forEach((a) => { if (a.look) looks[a.id] = a.look; }); plan.mission = draft.answers.goal; const mine = draft.team && allTeams().find((x) => x.id === draft.team); const answers = mine ? answerTeam(mine) : answersNow();
+    send('apply_staffing', { payload: plan, extra: { goal: draft.answers.goal, answers, lang, limit: draft.limit, ask: draft.ask, compare: draft.compare } }); draft = null; show(null); shown = null; enter('main-hq'); toast(link.live && snap.resting ? w.tell.resting : w.started);
   },
   pick(id) { if (picked.has(id)) picked.delete(id); else picked.add(id); paintPanel(); },
   'fire-many'() { twice('many', () => { send('bulk_fire_agents', { agentIds: [...picked], reason: 'Let go from the team panel' }); picked.clear(); refresh(); }); },
@@ -494,6 +537,7 @@ document.addEventListener('change', (e) => {
   const { name, value, dataset } = e.target;
   if (name === 'plan-tier') draft.plan.agents[dataset.id].llmModel = TIERS[value];
   if (name === 'ask') send('rules', { ask: { [dataset.id]: e.target.checked } }); if (name === 'limit') send('rules', { limit: { ...snap.limit, [dataset.id]: +value } });
+  if (name === 'plan-compare') { keepPlan(); draft.compare = e.target.checked; paintPanel(); }
   if (name === 'plan-ask') draft.ask[dataset.id] = e.target.checked; if (name === 'plan-limit') draft.limit[dataset.id] = +value; if (name === 'note') keepNotes(true);
   if (name === 'move') send('move_agent', { agentId: chosen, companyId: value });
   if (name === 'talk' && value) send('agent_action', { agentId: chosen, action: 'handoff', to: value });
@@ -556,7 +600,7 @@ async function boot() {
     requestAnimationFrame(loop);
   }
   window.preview = { scene, step: (n = 90) => { for (let i = 0; i < n; i++) scene.frame(i * 16, true); placeTags(); }, acts: ACTS, get snap() { return snap; }, link };
-  if (link.live && snap.phase === 'empty') show('project'); welcomeBack(); seen(); setInterval(seen, 20000); setInterval(paintTop, 30000);
+  planArrives(); if (link.live && (snap.phase === 'empty' || draft)) show('project'); welcomeBack(); seen(); setInterval(seen, 20000); setInterval(paintTop, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { welcomeBack(); seen(); } });
 }
 boot();
