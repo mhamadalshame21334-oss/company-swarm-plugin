@@ -53,6 +53,7 @@ export async function openVillage({ root, shared, port = Number(process.env.COMP
   const DO = {
     lighting: (m) => { if (['day', 'golden', 'night'].includes(m.lighting)) { store.state.lighting = m.lighting; store.changed('lighting:change', { lighting: m.lighting }); } },
     apply_staffing: (m) => { store.start(m.payload, m.extra); desk.newProject(); },
+    ask_plan: (m) => store.askPlan(m), drop_plan: () => store.dropPlan(), undo: (m) => store.undo(m.id), redo: () => store.redo(),
     chat: (m) => store.tell(m.agentId, String(m.message || '')),
     quick: (m) => { store.chat(m.agentId, 'user', m.message); store.chat(m.agentId, 'agent', m.answer); },
     hire_agent: (m) => store.hire(m.payload), fire_agent: (m) => store.letGo(m.agentId), bulk_fire_agents: (m) => (m.agentIds || []).forEach((x) => store.letGo(x)),
@@ -83,7 +84,7 @@ export async function openVillage({ root, shared, port = Number(process.env.COMP
         if (url.pathname === '/api/do') { if (!Object.hasOwn(DO, m.rpc)) return json(400, { error: `Unknown: ${m.rpc}` }); await DO[m.rpc](m); return json(200, { ok: true }); }
         if (url.pathname === '/api/hook') { const stop = new AbortController(); res.on('close', () => { if (!res.writableEnded) stop.abort(); }); const out = await desk.handle(m, stop.signal); return res.destroyed ? undefined : json(200, out); }
         if (url.pathname === '/api/plan-usage') {
-          const l = m.rate_limits; if (l) { store.state.planUsage = { five: l.five_hour?.used_percentage ?? null, fiveReset: l.five_hour?.resets_at ?? 0, week: l.seven_day?.used_percentage ?? null, weekReset: l.seven_day?.resets_at ?? 0, ts: Date.now() }; store.changed('usage:plan'); } return json(200, { ok: true });
+          const l = m.rate_limits; if (l) { store.planUse({ five: l.five_hour?.used_percentage ?? null, fiveReset: l.five_hour?.resets_at ?? 0, week: l.seven_day?.used_percentage ?? null, weekReset: l.seven_day?.resets_at ?? 0, ts: Date.now() }); } return json(200, { ok: true });
         }
         return json(404, {});
       } catch (e) { return json(400, { error: e.message }); }

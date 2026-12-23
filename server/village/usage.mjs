@@ -2,6 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Each step reads the whole conversation again. That text comes from a cache at a tenth of the normal price, but it uses the plan too.
+export const AGAIN = 0.1;
+
 export const subagentTranscript = (main, agentId) => path.join(main.replace(/\.jsonl$/, ''), 'subagents', `agent-${agentId}.jsonl`);
 
 // Follows one transcript and only reads what was added since last time.
@@ -38,7 +41,7 @@ export class TranscriptMeter {
       t.inputTokens += (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0);
       t.outputTokens += u.output_tokens || 0; t.cacheReadTokens += u.cache_read_input_tokens || 0;
     }
-    t.totalTokens = t.inputTokens + t.outputTokens; // text that is read again from the cache is counted apart
+    t.totalTokens = t.inputTokens + t.outputTokens + Math.round(t.cacheReadTokens * AGAIN);
     return t;
   }
 }
