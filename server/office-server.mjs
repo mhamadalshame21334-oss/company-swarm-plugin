@@ -372,7 +372,7 @@ export async function startOfficeServer({
         return;
       }
 
-      const rel = pathname === '/' ? '/index.html' : pathname;
+      const rel = pathname === '/' ? '/campus.html' : pathname;
       const target = path.resolve(PUBLIC_DIR, `.${rel}`);
       if (!target.startsWith(PUBLIC_DIR)) { res.writeHead(403); res.end('Forbidden'); return; }
       if (!fs.existsSync(target) || fs.statSync(target).isDirectory()) { res.writeHead(404); res.end('Not Found'); return; }

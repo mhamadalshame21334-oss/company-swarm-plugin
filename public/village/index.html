@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Company village</title>
+<meta name="claude:search" content="A cozy illustrated village where an AI company works: step inside the wooden loft office, seaside bakery, greenhouse, train station and observatory, click a worker to chat, hire people, open buildings, follow the plan board and costs, and start a project from six easy questions. English and Arabic, practice data.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;700&family=Jersey+20&family=Readex+Pro:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="./village.css">
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="tags"></div>
+<header id="top"></header>
+<nav id="places"></nav>
+<p id="notice" role="status" hidden></p>
+<section id="panel" hidden></section>
+<section id="cards" aria-live="polite"></section>
+<button id="prompt" data-act="near" hidden></button>
+<div id="stick" aria-hidden="true"><i></i></div>
+<div id="turn" hidden></div>
+<nav id="dock"></nav>
+<div id="toast" role="status"></div>
+<p id="wait"></p>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

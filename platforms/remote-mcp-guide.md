@@ -28,4 +28,4 @@ docker run -p 8080:8080 -e COMPANY_MCP_TOKEN="YOUR_SECRET_TOKEN" company-office
 - **Claude Desktop**: Merge `platforms/claude-desktop-config.json` into your `claude_desktop_config.json` (or connect to your Remote `/sse` / `/mcp` connector URL).
 - **Cursor**: Run `./install.sh --platform cursor` (copies `.cursor/rules/company.mdc` and merges `~/.cursor/mcp.json`).
 - **Windsurf**: Run `./install.sh --platform windsurf` (copies rule memory and merges `~/.codeium/windsurf/mcp_config.json`).
-- **OpenAI Codex / ChatGPT**: Run `./install.sh --platform codex`, or drop `AGENTS.md` + `skills/company/SKILL.md` into your ChatGPT Project / custom GPT.
+- **OpenAI Codex / ChatGPT**: Run `./install.sh --platform codex`, or drop `AGENTS.md` + `platforms/universal/company/SKILL.md` into your ChatGPT Project / custom GPT.

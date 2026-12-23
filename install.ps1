@@ -1,28 +1,35 @@
 <#
 .SYNOPSIS
-  Install and enable the Company 3D Swarm Campus v2.0 plugin across AI platforms on Windows.
+  Installs the company village.
+  Claude Code (recommended):  irm https://raw.githubusercontent.com/mhamadalshame21334-oss/company-swarm-plugin/main/install.ps1 | iex
+  Other apps, from a copy of this folder:  .\install.ps1 -Platform antigravity
 #>
 param(
-  [ValidateSet('antigravity', 'claude', 'cursor', 'windsurf', 'codex', 'all')]
-  [string]$Platform = 'antigravity',
+  [ValidateSet('claude', 'antigravity', 'cursor', 'windsurf', 'codex', 'all')]
+  [string]$Platform = 'claude',
   [switch]$DryRun
 )
 
 $ErrorActionPreference = "Stop"
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Repo = "mhamadalshame21334-oss/company-swarm-plugin"
 $PluginName = "company"
-
-Write-Host "==> Installing '$PluginName' v2.0.0 (platform: $Platform)" -ForegroundColor Cyan
-Write-Host "    Source: $ScriptDir"
+$ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { "" }
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-  Write-Error "Node.js (>=20) is required. Install Node.js from https://nodejs.org and re-run."
-  exit 1
+  Write-Host "The village needs Node.js, a small free program. Get it from https://nodejs.org (choose LTS), then run this again." -ForegroundColor Yellow
+  return
 }
-
+if ([int](node -p "process.versions.node.split('.')[0]") -lt 20) {
+  Write-Host "Your Node.js is too old. Get the newest one from https://nodejs.org (choose LTS), then run this again." -ForegroundColor Yellow
+  return
+}
 if ($DryRun) {
   Write-Host "[dry-run] Would install '$PluginName' for platform '$Platform'"
-  exit 0
+  return
+}
+if ($Platform -ne 'claude' -and -not ($ScriptDir -and (Test-Path (Join-Path $ScriptDir "platforms\universal\company\SKILL.md")))) {
+  Write-Host "For $Platform, download the whole project first: git clone https://github.com/$Repo.git" -ForegroundColor Yellow
+  return
 }
 
 function Copy-CleanRepo([string]$Dest) {
@@ -32,6 +39,12 @@ function Copy-CleanRepo([string]$Dest) {
   Get-ChildItem -Path $ScriptDir -Force | Where-Object { $_.Name -notin @('.git', 'node_modules', 'dist') } | ForEach-Object {
     Copy-Item -Path $_.FullName -Destination $Dest -Recurse -Force
   }
+  # these apps use the older office; the village skill is for Claude Code
+  foreach ($Item in @("skills\$PluginName", "hooks", ".mcp.json", "agents")) {
+    $Old = Join-Path $Dest $Item
+    if (Test-Path $Old) { Remove-Item -Recurse -Force $Old }
+  }
+  Copy-Item -Path (Join-Path $ScriptDir "platforms\universal\$PluginName") -Destination (Join-Path $Dest "skills\$PluginName") -Recurse -Force
 }
 
 function Merge-McpJson([string]$CfgPath, [string]$McpScript) {
@@ -68,23 +81,30 @@ cfg.plugins[pluginName] = { ...(cfg.plugins[pluginName] || {}), enabled: true };
 fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
 "@
   node -e $NodePatch $ConfigFile $PluginName
-  if (Get-Command agy -ErrorAction SilentlyContinue) { agy plugin install $ScriptDir }
+  if (Get-Command agy -ErrorAction SilentlyContinue) { agy plugin install $TargetDir }
   Write-Host "  [OK] Antigravity plugin -> $TargetDir" -ForegroundColor Green
 }
 
 function Install-Claude {
-  $PluginDir = Join-Path $env:USERPROFILE ".claude\plugins\$PluginName"
-  $SkillDir = Join-Path $env:USERPROFILE ".claude\skills\$PluginName"
-  Copy-CleanRepo $PluginDir
-  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $SkillDir) | Out-Null
-  if (Test-Path $SkillDir) { Remove-Item -Recurse -Force $SkillDir }
-  Copy-Item -Path (Join-Path $ScriptDir "skills\$PluginName") -Destination $SkillDir -Recurse -Force
-  $McpScript = Join-Path $PluginDir "mcp\company-mcp.mjs"
-  Merge-McpJson (Join-Path $env:USERPROFILE ".claude.json") $McpScript
-  if ($env:APPDATA) {
-    Merge-McpJson (Join-Path $env:APPDATA "Claude\claude_desktop_config.json") $McpScript
+  if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
+    Write-Host "Claude Code is not on this computer yet. Get it from https://claude.com/claude-code, sign in once, then run this again." -ForegroundColor Yellow
+    return $false
   }
-  Write-Host "  [OK] Claude Code + Desktop -> $SkillDir" -ForegroundColor Green
+  # version 2 of this skill was copied by hand. Two /company skills would confuse everybody, so set it aside.
+  $Old = Join-Path $env:USERPROFILE ".claude\skills\$PluginName"
+  if (Test-Path (Join-Path $Old "references\roles.md")) {
+    $Keep = Join-Path $env:USERPROFILE ".claude\company-old"
+    New-Item -ItemType Directory -Force -Path $Keep | Out-Null
+    Move-Item -Path $Old -Destination (Join-Path $Keep ("skill-" + (Get-Date -Format "yyyyMMddHHmmss")))
+    try { claude mcp remove company-office -s user 2>&1 | Out-Null } catch { }
+    Write-Host "  The old version was moved to $Keep"
+  }
+  $Source = $Repo
+  if ($ScriptDir -and (Test-Path (Join-Path $ScriptDir ".claude-plugin\marketplace.json"))) { $Source = $ScriptDir }
+  claude plugin marketplace add $Source | Out-Host
+  if ($LASTEXITCODE -ne 0) { return $false }
+  claude plugin install "$PluginName@company-village" | Out-Host
+  return ($LASTEXITCODE -eq 0)
 }
 
 function Install-Cursor {
@@ -111,25 +131,27 @@ function Install-Codex {
   $SkillDir = Join-Path $env:USERPROFILE ".codex\skills\$PluginName"
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $SkillDir) | Out-Null
   if (Test-Path $SkillDir) { Remove-Item -Recurse -Force $SkillDir }
-  Copy-Item -Path (Join-Path $ScriptDir "skills\$PluginName") -Destination $SkillDir -Recurse -Force
+  Copy-Item -Path (Join-Path $ScriptDir "platforms\universal\$PluginName") -Destination $SkillDir -Recurse -Force
   Copy-Item -Path (Join-Path $ScriptDir "AGENTS.md") -Destination (Join-Path $SkillDir "AGENTS.md") -Force
   Write-Host "  [OK] OpenAI Codex skill -> $SkillDir" -ForegroundColor Green
 }
 
+$Ok = $true
 switch ($Platform) {
+  'claude' { $Ok = Install-Claude }
   'antigravity' { Install-Antigravity }
-  'claude' { Install-Claude }
   'cursor' { Install-Cursor }
   'windsurf' { Install-Windsurf }
   'codex' { Install-Codex }
-  'all' {
-    Install-Antigravity
-    Install-Claude
-    Install-Cursor
-    Install-Windsurf
-    Install-Codex
-  }
+  'all' { Install-Antigravity; Install-Cursor; Install-Windsurf; Install-Codex; $Ok = Install-Claude }
 }
 
 Write-Host ""
-Write-Host "[install] Done! Start a new session and run: /company <your project goal>" -ForegroundColor Green
+if (-not $Ok) {
+  Write-Host "The village is not installed yet. Read the message above, then run this again." -ForegroundColor Yellow
+} elseif ($Platform -in @('claude', 'all')) {
+  Write-Host "Done. Open your project folder, start Claude Code by typing: claude" -ForegroundColor Green
+  Write-Host "Then type: /company:company" -ForegroundColor Green
+} else {
+  Write-Host "Done. Start a new chat and type: /company <your idea>" -ForegroundColor Green
+}

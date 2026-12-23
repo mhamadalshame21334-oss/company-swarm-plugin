@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
+# Installs the company village.
+#   Claude Code (recommended):  curl -fsSL https://raw.githubusercontent.com/mhamadalshame21334-oss/company-swarm-plugin/main/install.sh | bash
+#   Other apps, from a copy of this folder:  ./install.sh --platform antigravity|cursor|windsurf|codex|all
 set -euo pipefail
 
 DRY_RUN=0
-PLATFORM="antigravity"
+PLATFORM="claude"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -11,7 +14,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --platform)
-      PLATFORM="${2:-antigravity}"
+      PLATFORM="${2:-claude}"
       shift 2
       ;;
     --platform=*)
@@ -19,7 +22,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     -h|--help)
-      echo "Usage: ./install.sh [--platform antigravity|claude|cursor|windsurf|codex|all] [--dry-run]"
+      echo "Usage: ./install.sh [--platform claude|antigravity|cursor|windsurf|codex|all] [--dry-run]"
       exit 0
       ;;
     *)
@@ -29,21 +32,27 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="mhamadalshame21334-oss/company-swarm-plugin"
 PLUGIN_NAME="company"
+SCRIPT_DIR=""
+if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; fi
 
 if ! command -v node >/dev/null 2>&1; then
-  echo "ERROR: Node.js (>=20) is required. Install Node.js and re-run." >&2
+  echo "The village needs Node.js, a small free program. Get it from https://nodejs.org (choose LTS), then run this again." >&2
   exit 1
 fi
-
-echo "==> Installing '${PLUGIN_NAME}' v2.0.0 (platform: ${PLATFORM})"
-echo "    Source: ${SCRIPT_DIR}"
-echo "    Node.js: $(node -v)"
+if [[ "$(node -p 'Number(process.versions.node.split(".")[0])')" -lt 20 ]]; then
+  echo "Your Node.js is too old ($(node -v)). Get the newest one from https://nodejs.org (choose LTS), then run this again." >&2
+  exit 1
+fi
 
 if [[ "${DRY_RUN}" -eq 1 ]]; then
   echo "[dry-run] Would install '${PLUGIN_NAME}' for platform '${PLATFORM}'"
   exit 0
+fi
+if [[ "${PLATFORM}" != "claude" && ! -f "${SCRIPT_DIR}/platforms/universal/company/SKILL.md" ]]; then
+  echo "For ${PLATFORM}, download the whole project first: git clone https://github.com/${REPO}.git" >&2
+  exit 1
 fi
 
 merge_mcp_json() {
@@ -72,6 +81,9 @@ copy_clean_repo() {
   mkdir -p "${dest}"
   cp -R "${SCRIPT_DIR}/." "${dest}/"
   rm -rf "${dest}/.git" "${dest}/node_modules" "${dest}/dist"
+  # these apps use the older office; the village skill is for Claude Code
+  rm -rf "${dest}/skills/${PLUGIN_NAME}" "${dest}/hooks" "${dest}/.mcp.json" "${dest}/agents"
+  cp -R "${SCRIPT_DIR}/platforms/universal/${PLUGIN_NAME}" "${dest}/skills/${PLUGIN_NAME}"
   chmod +x "${dest}/scripts/hook-ingest.mjs" "${dest}/mcp/company-mcp.mjs" "${dest}/install.sh" 2>/dev/null || true
 }
 
@@ -94,26 +106,28 @@ cfg.plugins[pluginName] = { ...(cfg.plugins[pluginName] || {}), enabled: true };
 fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + "\n", "utf8");
 ' "${config_file}" "${PLUGIN_NAME}"
   if command -v agy >/dev/null 2>&1; then
-    agy plugin install "${SCRIPT_DIR}" || true
+    agy plugin install "${target_dir}" || true
   fi
   echo "  [✓] Antigravity plugin -> ${target_dir}"
 }
 
 install_claude() {
-  local plugin_dir="${HOME}/.claude/plugins/${PLUGIN_NAME}"
-  local skill_dir="${HOME}/.claude/skills/${PLUGIN_NAME}"
-  local mcp_script="${plugin_dir}/mcp/company-mcp.mjs"
-  copy_clean_repo "${plugin_dir}"
-  mkdir -p "${HOME}/.claude/skills"
-  rm -rf "${skill_dir}"
-  cp -R "${SCRIPT_DIR}/skills/${PLUGIN_NAME}" "${skill_dir}"
-  merge_mcp_json "${HOME}/.claude.json" "${mcp_script}"
-  if [[ "$(uname -s)" == "Darwin" ]]; then
-    merge_mcp_json "${HOME}/Library/Application Support/Claude/claude_desktop_config.json" "${mcp_script}"
-  else
-    merge_mcp_json "${HOME}/.config/Claude/claude_desktop_config.json" "${mcp_script}"
+  if ! command -v claude >/dev/null 2>&1; then
+    echo "Claude Code is not on this computer yet. Get it from https://claude.com/claude-code, sign in once, then run this again." >&2
+    return 1
   fi
-  echo "  [✓] Claude Code + Desktop -> ${skill_dir} & MCP config"
+  # version 2 of this skill was copied by hand. Two /company skills would confuse everybody, so set it aside.
+  local old="${HOME}/.claude/skills/${PLUGIN_NAME}"
+  if [[ -f "${old}/references/roles.md" ]]; then
+    mkdir -p "${HOME}/.claude/company-old"
+    mv "${old}" "${HOME}/.claude/company-old/skill-$(date +%Y%m%d%H%M%S)"
+    claude mcp remove company-office -s user >/dev/null 2>&1 || true
+    echo "  The old version was moved to ~/.claude/company-old"
+  fi
+  local source="${REPO}"
+  if [[ -n "${SCRIPT_DIR}" && -f "${SCRIPT_DIR}/.claude-plugin/marketplace.json" ]]; then source="${SCRIPT_DIR}"; fi
+  claude plugin marketplace add "${source}"
+  claude plugin install "${PLUGIN_NAME}@company-village"
 }
 
 install_cursor() {
@@ -138,7 +152,7 @@ install_codex() {
   local skill_dir="${HOME}/.codex/skills/${PLUGIN_NAME}"
   mkdir -p "${HOME}/.codex/skills"
   rm -rf "${skill_dir}"
-  cp -R "${SCRIPT_DIR}/skills/${PLUGIN_NAME}" "${skill_dir}"
+  cp -R "${SCRIPT_DIR}/platforms/universal/${PLUGIN_NAME}" "${skill_dir}"
   cp "${SCRIPT_DIR}/AGENTS.md" "${skill_dir}/AGENTS.md"
   echo "  [✓] OpenAI Codex skill -> ${skill_dir}"
 }
@@ -163,4 +177,9 @@ case "${PLATFORM}" in
 esac
 
 echo ""
-echo "[install] Done! Start a new session and run: /company <your project goal>"
+if [[ "${PLATFORM}" == "claude" || "${PLATFORM}" == "all" ]]; then
+  echo "Done. Open your project folder, start Claude Code by typing: claude"
+  echo "Then type: /company:company"
+else
+  echo "Done. Start a new chat and type: /company <your idea>"
+fi

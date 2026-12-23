@@ -1,9 +1,11 @@
-# AGENTS.md — Universal Multi-Platform Company Orchestrator (v2.0)
+# AGENTS.md: the company skill for apps other than Claude Code
 
-This repository implements **Company 3D Swarm Campus (`company`)**, compatible with **Antigravity**, **Claude Code / Claude Desktop**, **Cursor**, **Windsurf**, and **OpenAI Codex / ChatGPT**.
+In Claude Code, use the village instead: `skills/company/SKILL.md` (see `CLAUDE.md`).
 
-## How to Run `/company` on Any AI Platform
-1. Read `skills/company/SKILL.md` and `skills/company/references/roles.md`.
+This file is for **Antigravity**, **Cursor**, **Windsurf**, and **OpenAI Codex / ChatGPT**.
+
+## How to Run `/company` in these apps
+1. Read `platforms/universal/company/SKILL.md` and `platforms/universal/company/references/roles.md`.
 2. Start with **Phase 0 — Smart Grill-Me Staffing Interview**: ask concise choices for project type (`software`, `game`, `video`, `design`, `full_launch`), deliverables, scope (`mvp`/`production`/`flagship`), budget (`lean`/`balanced`/`full`), and leadership (`shared_hq`/`dept_leads`/`minimal`).
 3. Map staffing across the **4 default departments**:
    - **Software Development HQ** (Plot 0): shared `pm` (Elena), shared `po` (Maya), `architect` (Marcus), `frontend-dev` (Leo), `backend-dev` (Devon), `qa-verifier` (Nora)

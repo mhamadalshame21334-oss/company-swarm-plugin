@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Builds downloadable v2.0.0 release .zip bundles using Python's stdlib zipfile module:
-//   1) dist/company-swarm-plugin-v2.0.0.zip (full runnable plugin + 3D campus + MCP + adapters)
-//   2) dist/company-skill-pack-v2.0.0.zip (+ copy to public/downloads/ for GitHub Pages direct download)
+// Builds the two downloads, with Python's own zipfile module:
+//   1) dist/company-swarm-plugin-v<version>.zip: everything (Claude Code itself installs from GitHub, not from this file)
+//   2) dist/company-skill-pack-v<version>.zip: the older skill for apps other than Claude Code (+ a copy in public/downloads/)
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,7 +13,7 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 const PUBLIC_DL = path.join(ROOT, 'public', 'downloads');
-const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '2.0.0';
+const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '3.0.0';
 
 fs.mkdirSync(DIST, { recursive: true });
 fs.mkdirSync(PUBLIC_DL, { recursive: true });
@@ -43,15 +43,11 @@ with zipfile.ZipFile(full_zip, 'w', compression=zipfile.ZIP_DEFLATED, compressle
             zf.write(full, arc)
 
 skill_items = [
-    'skills',
     'rules',
-    '.claude-plugin',
     '.cursor',
     '.windsurf',
     'platforms',
-    'CLAUDE.md',
     'AGENTS.md',
-    '.mcp.json',
     'mcp_config.json',
     'plugin.json',
     'README.md',

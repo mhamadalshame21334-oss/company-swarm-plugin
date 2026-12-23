@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish (e.g. v2.0.0)"
+        description: "Release tag to publish (e.g. v3.0.0)"
         required: false
-        default: "v2.0.0"
+        default: "v3.0.0"
 
 permissions:
   contents: write
@@ -36,30 +36,26 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_TAG: ${{ inputs.tag }}
         run: |
-          TAG="${INPUT_TAG:-${GITHUB_REF_NAME:-v2.0.0}}"
+          TAG="${INPUT_TAG:-${GITHUB_REF_NAME:-v3.0.0}}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/*.zip --clobber
           else
             NOTES_FILE="$(mktemp)"
             cat <<EOF > "$NOTES_FILE"
-          ## What's New in $TAG
+          ## Company village $TAG
 
-          - **6-Plot Studio Ghibli Campus & 4 Default Departments (15 Agents)**
-            - Software Development HQ (Plot 0): shared Product Manager (Elena) & Product Owner (Maya), Architect, Frontend, Backend, QA
-            - UI/UX Design Studio (Plot 1): UI/UX Lead, Brand & Visual Designer, Motion & Prototype Designer
-            - Game Development Studio (Plot 2): Game Designer, Gameplay Programmer, 3D & Level Artist
-            - Video Development Studio (Plot 3): Video Director & Scriptwriter, Motion & VFX Editor, Sound & Post Producer
-            - Plots 4 & 5 remain open for custom / third-party departments via + Bldg
-          - **Smart Grill-Me Staffer**: Interactive pre-flight interview in both the /company AI Skill and 3D Campus UI with editable department/agent checkboxes, model tiers, cost tier preview, and live campus sync.
-          - **Visible Quick-Fire & Team Manager**: Inline two-click Fire button on every Roster row, bulk fire checkboxes, move-agent-between-buildings dropdown, Close Dept button, and archived usage tracking.
-          - **12-Tool Stdio + Remote Cloud HTTP/SSE MCP**: Added /mcp (Streamable HTTP) and /sse (legacy SSE) with optional COMPANY_MCP_TOKEN Bearer auth, plus company_recommend_staffing and company_apply_staffing.
-          - **Multi-Platform Adapters & Installers**: Native support for Antigravity, Claude Code, Claude Desktop, Cursor, Windsurf, and OpenAI Codex / ChatGPT via install.sh --platform and install.ps1 -Platform.
+          Write your idea, and a small 3D village of AI workers builds it inside Claude Code, on your own Claude plan. No API key.
 
-          ### Downloads
-          - company-swarm-plugin-$TAG.zip — Full runnable 3D campus, 11 Ghibli chibi GLBs + companions, 12-tool MCP server, adapters & installers.
-          - company-skill-pack-$TAG.zip — Lightweight universal skill, rules, and MCP config pack.
+          Install:
+
+              claude plugin marketplace add mhamadalshame21334-oss/company-swarm-plugin
+              claude plugin install company@company-village
+
+          Then type /company:company in your project. The guide in English and Arabic is in the README.
+
+          The files below are for other apps (Cursor, Windsurf, Codex, Antigravity), which use the older office.
           EOF
             gh release create "$TAG" dist/*.zip \
-              --title "$TAG — 4-Department Ghibli Campus, Smart Staffer & Multi-Platform MCP Plugin" \
+              --title "Company village $TAG" \
               --notes-file "$NOTES_FILE"
           fi

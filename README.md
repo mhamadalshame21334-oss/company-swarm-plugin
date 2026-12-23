@@ -1,118 +1,163 @@
-# Company 3D Swarm Office — Antigravity Plugin & `/company` Skill
+# Company village
 
-An installable, cross-platform **Google Antigravity Plugin (`company`)** that bundles the **`/company`** slash-command skill, a global **`/plan`** sync rule, lifecycle telemetry hooks, a local zero-dependency **MCP + WebSocket server**, and a living **HD-2D 3D Voxel-Pixel Office** powered by **Three.js + Ubuntu Blender 4.0 + Nano Banana 3 drop-in support**.
+Write your idea, and a small village of AI workers plans it, designs it, builds it and checks it while you watch. It runs inside **Claude Code**, on **your own Claude plan**. There is no API key.
 
-Watch every role in your AI software company collaborate in real time, inspect their live code diffs/terminals/PRD/wireframes on 3D dual monitors, walk into the Glass War Room Kanban whiteboard, and **talk 1-on-1 to any individual agent** directly from their desk.
+![The village: you stand on the square, with the office, the bakery and the greenhouse around the fountain](public/site/village.webp)
 
-## Features
+[العربية في الأسفل](#قرية-الشركة)
 
-- **`/company` Multi-Agent Swarm Orchestrator** (`skills/company/SKILL.md`): Drives Antigravity's native `/swarm` board across 3 structured waves:
-  1. **Wave 1 — Glass War Room Planning**: `pm` (Elena), `po` (Maya), `architect` (Marcus), `designer` (Sora)
-  2. **Wave 2 — Parallel Department Execution**: `frontend-dev` (Leo), `backend-dev` (Devon), `worker` (Sam), plus elastic overflow hot-desks (`dev-3..dev-14`, up to 20 total workers)
-  3. **Wave 3 — QA & Server Rack Lab**: `qa-verifier` (Nora)
-- **Living 5-Zone HD-2D 3D Pixel-Art Office**:
-  - Glass War Room with clickable live `<canvas>` Kanban whiteboard
-  - Product Strategy Pods with sticky-note corkboard
-  - UI/UX Design Studio with palette swatch wall
-  - Elastic Engineering Floor with dual live-updating 3D monitors & standby overflow desks
-  - QA & Server Rack Lab with emerald/amber/crimson pulsing server LEDs
-  - Espresso Break Lounge with steaming copper espresso machine, watercooler & zero-token idle lounging
-  - **Daylight / Golden Hour / Night Crunch** lighting moods, spinning industrial ceiling fans, floating sunlit dust motes, swaying plants, and toggleable procedural WebAudio mechanical typing FX
-- **Dual-Mode 1-on-1 Private Desk Chat**:
-  - Click any character (or roster card) to smoothly zoom to their desk, watch them wave, and see their live virtual monitor.
-  - **Instant Telemetry Q&A (`<150ms`)**: Ask *"What are you working on?"*, *"Any blockers?"*, or *"Latest diff"* for an immediate grounded first-person reply.
-  - **Real Antigravity Agent Inbox**: Send actionable directives (or toggle *Send as Live Swarm Task*) to queue tasks into `pendingDirectives[agentId]`. Agents pick them up with `company_poll_direct_messages` and reply back via `company_reply_direct_message`!
-- **Smart Global `/plan` Integration** (`rules/AGENTS.md`): Automatically syncs `/plan` tasks and role owners onto the War Room whiteboard without adding overhead to tiny 1-line questions.
-- **Zero Runtime Dependencies**: Vendored Three.js r170 + pure Node.js 22 ESM HTTP/RFC-6455 WebSocket/MCP server — **no `npm install` needed** on Windows, Linux, or macOS!
+## Install it
 
-## Quick Install
+1. Install the terminal version of [Claude Code](https://code.claude.com/docs/en/quickstart). The Claude app alone is not enough for this step.
+   - Windows, in PowerShell: `irm https://claude.ai/install.ps1 | iex`
+   - Mac, in Terminal: `curl -fsSL https://claude.ai/install.sh | bash`
 
-### Windows (PowerShell)
-```powershell
-git clone https://github.com/mhamadalshame21334-oss/company-swarm-plugin.git
-cd company-swarm-plugin
-.\install.ps1
-```
+   Close the window, open a new one, type `claude` and sign in with your Claude account. Then install [Node.js](https://nodejs.org) (choose LTS) and [Git](https://git-scm.com/downloads). Undo needs Git.
+2. Open Terminal (Mac) or PowerShell (Windows) and paste these two lines:
 
-### Ubuntu / Linux / macOS
-```bash
-git clone https://github.com/mhamadalshame21334-oss/company-swarm-plugin.git
-cd company-swarm-plugin
-chmod +x install.sh && ./install.sh
-```
-
-### Antigravity CLI
-```bash
-agy plugin install ./company-swarm-plugin
-```
-
-Once installed, restart Antigravity (or start a new chat) and run:
-```text
-/company Build a full-stack task manager app with full team planning and QA
-```
-
-To launch the 3D Office UI standalone anytime (with interactive multi-wave **Run Sprint** demo mode):
-```bash
-node ~/.gemini/config/plugins/company/server/office-server.mjs
-# Open http://localhost:4747
-```
-
-## Architecture
-
-```text
-company-swarm-plugin/
-├── plugin.json                     # Antigravity plugin manifest
-├── mcp_config.json                 # Local stdio MCP server registration
-├── hooks.json                      # Root lifecycle hooks (protojson-safe)
-├── rules/AGENTS.md                 # Smart global /plan whiteboard sync rule
-├── skills/company/
-│   ├── SKILL.md                    # /company slash-command orchestrator
-│   └── references/roles.md         # Brief templates for all 8+ roles
-├── mcp/company-mcp.mjs             # 6-tool JSON-RPC 2.0 MCP server
-├── scripts/
-│   ├── hook-ingest.mjs             # Fast lifecycle hook -> HTTP/JSONL bridge
-│   └── ubuntu_character_pipeline/  # Free Ubuntu Blender 4.0 + Pillow + Nano Banana pipeline
-├── server/
-│   ├── office-server.mjs           # Pure Node HTTP + WebSocket server (port 4747)
-│   ├── state-store.mjs             # Atomic state, Kanban, chats & directive queues
-│   ├── transcript-watcher.mjs      # Live transcript.jsonl swarm & diff tailer
-│   ├── chat-responder.mjs          # Dual-mode instant Q&A + directive router
-│   ├── demo-choreographer.mjs      # Multi-wave sprint simulation preview
-│   └── roles.mjs                   # 8 core + 12 elastic overflow desk map
-├── public/                         # Vendored Three.js r170 HD-2D 3D pixel-art HQ
-│   ├── assets/models/*.glb         # 9 Blender 4.0 rigged GLBs (7 clips each)
-│   ├── assets/portraits/*.png      # Crisp HD-2D pixel-art HUD portraits
-│   └── assets/textures/*_uv.png    # Nearest-neighbor pixel UV atlases
-├── install.sh / install.ps1        # 1-command cross-platform installers
-└── tests/plugin.test.mjs           # Automated manifest, hook, MCP & chat suite
-```
-
-## MCP Tools Exposed (`company-office`)
-
-| Tool | Purpose |
-| :--- | :--- |
-| `company_open_office` | Starts/verifies `office-server.mjs` and returns live URL & stats |
-| `company_sync_plan` | Syncs mission, phase, and Kanban stories onto the 3D War Room whiteboard |
-| `company_update_agent` | Moves an agent (`desk`, `war_room`, `lounge`), sets status, active file & 3D screen lines |
-| `company_poll_direct_messages` | Polls queued 1-on-1 user desk directives for an agent (or `"*"`) |
-| `company_reply_direct_message` | Sends a real swarm agent's reply back to the user's private desk chat |
-| `company_get_office_snapshot` | Returns compact office roster, stories & pending inbox counts |
-
-## Regenerating Characters (Ubuntu Blender 4.0 + Nano Banana 3)
-
-The 9 shipped `.glb` character rigs (`pm`, `po`, `architect`, `designer`, `frontend-dev`, `backend-dev`, `worker`, `qa-verifier`, `overflow-dev`) each include **7 looping NLA animation clips**: `Idle`, `Walk`, `SitTyping`, `Thinking`, `WhiteboardPoint`, `SipCoffee`, and `WaveTalk`.
-
-To regenerate with **Nano Banana 3** artwork (prompts stored in `scripts/ubuntu_character_pipeline/nanobanana_prompts.json`):
-1. Save generated PNGs to `assets/nanobanana/<role>.png` (and `assets/nanobanana/logo.png`).
-2. Run the free Ubuntu pipeline:
-   ```bash
-   sudo apt-get install -y blender python3-numpy python3-pil
-   npm run pipeline:images -- --uv
-   npm run pipeline:blender
-   npm run pipeline:images -- --portraits
-   npm run pipeline:verify
+   ```
+   claude plugin marketplace add mhamadalshame21334-oss/company-swarm-plugin
+   claude plugin install company@company-village
    ```
 
-## License
+3. Go to your project folder and start Claude Code:
 
-MIT
+   ```
+   cd my-project
+   claude
+   ```
+
+4. Type this, and open the link you get:
+
+   ```
+   /company:company
+   ```
+
+## Your first project
+
+1. Press **New project**, write your idea in your own words and answer a few easy questions. Or start with a ready made team.
+2. Claude looks at your project and writes the plan. Look at it, and change the people, the steps or the spending limit, then press **Start**. Nothing is made before that.
+3. Walk to a building and go in to see that team at work, or go away and come back. Keep the Claude Code window open.
+4. Answer the cards. The team asks before it does the things you chose, such as deleting files or sending something online.
+5. Look at the result in the village and write what you want to change.
+
+## Walk around
+
+- **Computer:** W A S D or the arrow keys, or click where you want to go. Hold Shift to run. Press E to talk to someone or open a door. Drag to look around.
+- **Phone:** use the round stick, or tap where you want to go.
+- The small picture of you at the bottom changes how you look. The pictures at the side take you straight to a building.
+
+## What is in the village
+
+- **Real 3D places you can walk through:** the square, the main office, the bakery (design), the greenhouse (games), the station (video) and the observatory. Only the ones your project needs are open.
+- **Real work on the screens:** each worker's screen shows the file or command they are really using.
+- **Ask me first:** you choose what needs your yes.
+- **The smallest team that does it well:** a small idea gets one builder. More people join only when parts can be built side by side.
+- **Spending limit:** a new project may use 25% of your 5 hours. Then the team stops and asks. You can change it.
+- **Receipt:** what the project really used, by person, and where the extra use went.
+- **Undo:** a copy of your project is saved on your computer before each step. Take a step back, or bring it back again.
+- **Compare with one agent:** build a small idea twice, and see which way is better and what each one used.
+- **See the result, While you were away, Ready made teams, Team memory.**
+- **English and Arabic**, with a full right to left layout.
+
+## If something does not work
+
+| What you see | What to do |
+| --- | --- |
+| `claude` is not found | Install Claude Code, close the window and open a new one. |
+| Nothing happens after `/company:company` | Close Claude Code and start it again. Check that `node --version` shows v20 or higher. |
+| The village says Claude Code is closed | Open Claude Code in the same folder and type `/company:company`. Your plan is still there. |
+| Update | `claude plugin update company@company-village` |
+| Remove | `claude plugin uninstall company@company-village` |
+
+## Other apps
+
+Cursor, Windsurf, Codex and Antigravity still use the older office. Download this project, then run `./install.sh --platform cursor` (or `windsurf`, `codex`, `antigravity`). On Windows, run `.\install.ps1 -Platform cursor`.
+
+## For people who want to look inside
+
+- `skills/company`, `agents/worker.md`: what Claude does. `hooks/`, `scripts/village-hook.mjs`: how your choices are kept.
+- `server/village`, `mcp/village-mcp.mjs`: the small local server. It answers only your own computer, and keeps its notes in `.company/` in your project.
+- `public/village`: the 3D village. `public/index.html`: the front page.
+- `server/office-server.mjs`, `mcp/company-mcp.mjs`, `platforms/`, `public/campus.html`: the older office for other apps.
+- `npm test` runs the tests.
+
+---
+
+<div dir="rtl">
+
+# قرية الشركة
+
+اكتب فكرتك، وقرية صغيرة من عمّال الذكاء الاصطناعي تخطّطها وتصمّمها وتبنيها وتفحصها وأنت تشاهد. تعمل داخل **Claude Code** على **اشتراكك أنت في Claude**، بلا مفتاح API.
+
+## التثبيت
+
+1. ثبّت نسخة Terminal من [Claude Code](https://code.claude.com/docs/en/quickstart). تطبيق Claude وحده لا يكفي لهذه الخطوة.
+   - على ويندوز، في PowerShell: <span dir="ltr">`irm https://claude.ai/install.ps1 | iex`</span>
+   - على ماك، في Terminal: <span dir="ltr">`curl -fsSL https://claude.ai/install.sh | bash`</span>
+
+   أغلق النافذة وافتح نافذة جديدة، واكتب `claude` وسجّل الدخول بحسابك في Claude. ثم ثبّت [Node.js](https://nodejs.org) (اختر LTS) و[Git](https://git-scm.com/downloads). التراجع يحتاج إلى Git.
+2. افتح Terminal على ماك أو PowerShell على ويندوز، والصق هذين السطرين:
+
+</div>
+
+```
+claude plugin marketplace add mhamadalshame21334-oss/company-swarm-plugin
+claude plugin install company@company-village
+```
+
+<div dir="rtl">
+
+3. انتقل إلى مجلد مشروعك وشغّل Claude Code:
+
+</div>
+
+```
+cd my-project
+claude
+```
+
+<div dir="rtl">
+
+4. اكتب هذا، ثم افتح الرابط الذي يظهر لك:
+
+</div>
+
+```
+/company:company
+```
+
+<div dir="rtl">
+
+## مشروعك الأول
+
+1. اضغط على **مشروع جديد**، واكتب فكرتك بكلماتك وأجب عن أسئلة سهلة. أو ابدأ بفريق جاهز.
+2. ينظر Claude إلى مشروعك ويكتب الخطة. راجعها وغيّر الأشخاص أو الخطوات أو حد الاستخدام، ثم اضغط **ابدأ**. لا يبدأ شيء قبل ذلك.
+3. امشِ إلى أي مبنى وادخله لترى فريقه يعمل، أو اذهب وارجع. اترك نافذة Claude Code مفتوحة.
+4. أجب عن البطاقات. يسألك الفريق قبل الأشياء التي اخترتها، مثل حذف الملفات أو إرسال شيء إلى الإنترنت.
+5. شاهد النتيجة في القرية واكتب ما تريد تغييره.
+
+## ماذا يوجد في القرية
+
+- **أماكن ثلاثية الأبعاد:** يُفتح منها ما يحتاجه مشروعك فقط، وتعرض الشاشات العمل الحقيقي.
+- **اسألني أولاً:** أنت تختار ما يحتاج إلى موافقتك.
+- **أصغر فريق يكفي:** الفكرة الصغيرة يبنيها شخص واحد. وينضم آخرون فقط عندما يمكن بناء الأجزاء في الوقت نفسه.
+- **حد الاستهلاك:** يستخدم المشروع الجديد حتى 25% من ساعاتك الخمس، ثم يتوقف الفريق ويسألك. يمكنك تغيير ذلك.
+- **كشف الاستهلاك:** ما استهلكه المشروع فعلاً، لكل شخص، وأين ذهب الاستهلاك الإضافي.
+- **التراجع:** تُحفظ نسخة من مشروعك على جهازك قبل كل خطوة. تراجع عن خطوة، أو أعدها.
+- **المقارنة مع وكيل واحد:** ابنِ فكرة صغيرة مرتين، وشاهد أي طريقة أفضل وكم استهلكت كل واحدة.
+- **شاهد النتيجة، وأثناء غيابك، وفرق جاهزة، وذاكرة الفريق.**
+
+## تجوّل في القرية
+
+- **على الكمبيوتر:** المفاتيح W A S D أو الأسهم، أو انقر حيث تريد الذهاب. اضغط Shift مطولاً لتركض، وE لتتحدث مع شخص أو تفتح باباً. اسحب لتنظر حولك.
+- **على الهاتف:** استخدم العصا الدائرية أو المس المكان الذي تريده.
+- صورتك الصغيرة في الأسفل تغيّر شكلك، والصور على الجانب تنقلك مباشرة إلى أي مبنى.
+
+## إذا لم يعمل شيء ما
+
+- **رسالة أن claude غير موجود:** ثبّت Claude Code، ثم أغلق النافذة وافتح نافذة جديدة.
+- **لا يحدث شيء بعد الأمر:** أغلق Claude Code وشغّله من جديد، وتأكد أن Node.js بإصدار 20 أو أعلى.
+- **تقول القرية إن Claude Code مغلق:** افتحه في المجلد نفسه واكتب الأمر من جديد. خطتك ما زالت هناك.
+
+</div>
