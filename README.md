@@ -32,7 +32,7 @@ Write your idea, and a small village of AI workers plans it, designs it, builds 
 ## Your first project
 
 1. Press **New project**, write your idea in your own words and answer a few easy questions. Or start with a ready made team.
-2. Look at the plan. Change the people, the steps or the spending limit, then press **Start**. Nothing starts before that.
+2. Claude looks at your project and writes the plan. Look at it, and change the people, the steps or the spending limit, then press **Start**. Nothing is made before that.
 3. Watch the team work, or go away. Keep the Claude Code window open.
 4. Answer the cards. The team asks before it does the things you chose, such as deleting files or sending something online.
 5. Look at the result in the village and write what you want to change.
@@ -42,7 +42,11 @@ Write your idea, and a small village of AI workers plans it, designs it, builds 
 - **Real 3D places:** the square, the main office, the bakery (design), the greenhouse (games), the station (video) and the observatory. Only the ones your project needs are open.
 - **Real work on the screens:** each worker's screen shows the file or command they are really using.
 - **Ask me first:** you choose what needs your yes.
-- **Spending limit:** see how much of your plan is used by person and by building, and where the team must stop.
+- **The smallest team that does it well:** a small idea gets one builder. More people join only when parts can be built side by side.
+- **Spending limit:** a new project may use 25% of your 5 hours. Then the team stops and asks. You can change it.
+- **Receipt:** what the project really used, by person, and where the extra use went.
+- **Undo:** a copy of your project is saved on your computer before each step. Take a step back, or bring it back again.
+- **Compare with one agent:** build a small idea twice, and see which way is better and what each one used.
 - **See the result, While you were away, Ready made teams, Team memory.**
 - **English and Arabic**, with a full right to left layout.
 
@@ -114,10 +118,21 @@ claude
 ## مشروعك الأول
 
 1. اضغط على **مشروع جديد**، واكتب فكرتك بكلماتك وأجب عن أسئلة سهلة. أو ابدأ بفريق جاهز.
-2. راجع الخطة، وغيّر الأشخاص أو الخطوات أو حد الاستخدام، ثم اضغط **ابدأ**. لا يبدأ شيء قبل ذلك.
+2. ينظر Claude إلى مشروعك ويكتب الخطة. راجعها وغيّر الأشخاص أو الخطوات أو حد الاستخدام، ثم اضغط **ابدأ**. لا يبدأ شيء قبل ذلك.
 3. شاهد الفريق يعمل، أو اذهب وارجع. اترك نافذة Claude Code مفتوحة.
 4. أجب عن البطاقات. يسألك الفريق قبل الأشياء التي اخترتها، مثل حذف الملفات أو إرسال شيء إلى الإنترنت.
 5. شاهد النتيجة في القرية واكتب ما تريد تغييره.
+
+## ماذا يوجد في القرية
+
+- **أماكن ثلاثية الأبعاد:** يُفتح منها ما يحتاجه مشروعك فقط، وتعرض الشاشات العمل الحقيقي.
+- **اسألني أولاً:** أنت تختار ما يحتاج إلى موافقتك.
+- **أصغر فريق يكفي:** الفكرة الصغيرة يبنيها شخص واحد. وينضم آخرون فقط عندما يمكن بناء الأجزاء في الوقت نفسه.
+- **حد الاستهلاك:** يستخدم المشروع الجديد حتى 25% من ساعاتك الخمس، ثم يتوقف الفريق ويسألك. يمكنك تغيير ذلك.
+- **كشف الاستهلاك:** ما استهلكه المشروع فعلاً، لكل شخص، وأين ذهب الاستهلاك الإضافي.
+- **التراجع:** تُحفظ نسخة من مشروعك على جهازك قبل كل خطوة. تراجع عن خطوة، أو أعدها.
+- **المقارنة مع وكيل واحد:** ابنِ فكرة صغيرة مرتين، وشاهد أي طريقة أفضل وكم استهلكت كل واحدة.
+- **شاهد النتيجة، وأثناء غيابك، وفرق جاهزة، وذاكرة الفريق.**
 
 ## إذا لم يعمل شيء ما
 
