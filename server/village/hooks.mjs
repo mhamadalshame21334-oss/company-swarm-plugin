@@ -43,7 +43,7 @@ export class HookDesk {
       const a = store.state.agents[who]; if (!a) continue;
       const t = meter.read(); const last = this.meters.get(key) || {}; let moved = false;
       for (const k of ['inputTokens', 'outputTokens', 'cacheReadTokens', 'totalTokens']) { const more = t[k] - (last[k] || 0); if (more) { a.usage[k] += more; moved = true; } }
-      this.meters.set(key, t); if (key !== 'main' && meter.model) a.llmModel = /opus|fable/.test(meter.model) ? 'opus' : /sonnet/.test(meter.model) ? 'sonnet' : 'haiku';
+      this.meters.set(key, t); if (meter.model) a.llmModel = /opus|fable/.test(meter.model) ? 'opus' : /sonnet/.test(meter.model) ? 'sonnet' : 'haiku';
       if (moved) store.changed('usage:update', { agentId: who, usage: a.usage });
     }
     return p;

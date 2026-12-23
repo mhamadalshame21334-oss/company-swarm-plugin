@@ -8,4 +8,4 @@
 - `server/village/risk.mjs` reads commands for Ask me first, `saves.mjs` keeps the save points for Undo in its own git store and never touches the project's git. The skill must work for any kind of project, not one engine or tool.
 - State is kept per project in `.company/`. The server in `server/village` answers only the user's own computer.
 - `server/office-server.mjs`, `mcp/company-mcp.mjs`, `platforms/` and `public/campus.html` are the older office for other apps. `AGENTS.md` describes them.
-- Run `npm test` before you finish.
+- Run `npm test` before you finish. After a change to the server, the hooks or the skill, also run `node tests/practice/real.mjs <new folder> --stand-in`: a whole practice project in the real Claude Code program, with a script instead of the model. Without `--stand-in` it uses the person's own plan, so ask first.

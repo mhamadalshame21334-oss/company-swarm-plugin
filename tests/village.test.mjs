@@ -132,7 +132,9 @@ test('two workers cannot change the same file', async (t) => {
   await v.store.step('S1', { status: 'in_progress', files: ['page/'] }); await assert.rejects(v.store.step('S2', { status: 'in_progress', files: ['page/menu.html'] }), /belongs to Leo/); await v.store.step('S2', { status: 'in_progress', files: ['tests/'] });
   assert.equal(decision(await write(nora, 'page/a.html')), 'deny'); assert.equal(decision(await nora.use('Bash', { command: 'echo x > page/a.html' })), 'deny'); assert.deepEqual(await write(leo, 'page/a.html'), {});
   assert.deepEqual(await write(leo, 'notes.md'), {}); assert.equal(decision(await write(nora, 'notes.md')), 'deny'); // nobody asked for it, so the first one has it
-  await leo.stop(); assert.deepEqual(await write(nora, 'notes.md'), {}); assert.equal(decision(await write(nora, '.company/state.json')), 'deny');
+  await leo.stop(); assert.deepEqual(await write(nora, 'notes.md'), {}); assert.equal(decision(await write(nora, 'page/a.html')), 'deny'); // until the step is done
+  v.store.setPlan([{ id: 'S1' }, { id: 'S2' }, { id: 'S3', title: 'Clean up', owner: 'pm' }]); assert.deepEqual(v.store.state.plan.stories.map((s) => [s.status, s.owner]), [['in_progress', 'frontend-dev'], ['in_progress', 'qa-verifier'], ['backlog', 'pm']]);
+  await v.store.step('S1', { status: 'done' }); assert.deepEqual(await write(nora, 'page/a.html'), {}); assert.equal(decision(await write(nora, '.company/state.json')), 'deny');
 });
 
 test('Claude writes the plan before Start, and only reads until then', async (t) => {

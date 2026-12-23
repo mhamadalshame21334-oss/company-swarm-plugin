@@ -183,7 +183,10 @@ export class VillageStore extends EventEmitter {
     if (limit) { this.state.limit = this.cleanLimit(limit); this.state.stopped = null; } if (ask) Object.assign(this.state.ask, this.cleanAsk(ask)); this.changed('rules');
   }
 
-  setPlan(steps) { this.state.plan.stories = steps.slice(0, 40).map((x, i) => this.cleanStep(x, i)); this.changed('plan:update'); return this.state.plan.stories; }
+  /** Steps that stay keep what they were, also when only their id is given. */
+  setPlan(steps) {
+    const old = new Map(this.state.plan.stories.map((s) => [s.id, s])); this.state.plan.stories = steps.slice(0, 40).map((x, i) => this.cleanStep({ ...old.get(x.id), ...x }, i)); this.changed('plan:update'); return this.state.plan.stories;
+  }
 
   async step(key, { status, worker, files }) {
     const s = this.state.plan.stories.find((x) => x.id === key); if (!s) throw new Error(`No step ${key}. Steps: ${this.state.plan.stories.map((x) => x.id).join(', ')}`);
@@ -213,7 +216,8 @@ export class VillageStore extends EventEmitter {
   /** Returns the person this file belongs to right now, or null after giving it to `who`. */
   claim(who, file) {
     const f = tidy(path.relative(this.root, file)); const lead = this.lead()?.id;
-    const step = this.state.plan.stories.find((s) => s.status === 'in_progress' && s.owner !== who && this.busy(s.owner) && (s.files || []).some((p) => covers(p, f)));
+    // The lead may repair a waiting step. Another worker may not, until it is done
+    const step = this.state.plan.stories.find((s) => ['in_progress', 'qa'].includes(s.status) && s.owner !== who && (this.busy(s.owner) || (who && who !== lead)) && (s.files || []).some((p) => covers(p, f)));
     const mine = this.state.plan.stories.some((s) => s.status === 'in_progress' && s.owner === who && (s.files || []).some((p) => covers(p, f)));
     if (step && !mine) return this.state.agents[step.owner];
     const has = this.locks.get(f); if (has && has !== who && this.busy(has)) return this.state.agents[has];
