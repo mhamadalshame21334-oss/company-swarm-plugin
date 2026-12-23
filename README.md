@@ -8,7 +8,11 @@ Write your idea, and a small village of AI workers plans it, designs it, builds 
 
 ## Install it
 
-1. Install [Claude Code](https://claude.com/claude-code) and sign in. Install [Node.js](https://nodejs.org) (choose LTS).
+1. Install the terminal version of [Claude Code](https://code.claude.com/docs/en/quickstart). The Claude app alone is not enough for this step.
+   - Windows, in PowerShell: `irm https://claude.ai/install.ps1 | iex`
+   - Mac, in Terminal: `curl -fsSL https://claude.ai/install.sh | bash`
+
+   Close the window, open a new one, type `claude` and sign in with your Claude account. Then install [Node.js](https://nodejs.org) (choose LTS) and [Git](https://git-scm.com/downloads). Undo needs Git.
 2. Open Terminal (Mac) or PowerShell (Windows) and paste these two lines:
 
    ```
@@ -82,7 +86,11 @@ Cursor, Windsurf, Codex and Antigravity still use the older office. Download thi
 
 ## التثبيت
 
-1. ثبّت [Claude Code](https://claude.com/claude-code) وسجّل الدخول. ثم ثبّت [Node.js](https://nodejs.org) (اختر LTS).
+1. ثبّت نسخة Terminal من [Claude Code](https://code.claude.com/docs/en/quickstart). تطبيق Claude وحده لا يكفي لهذه الخطوة.
+   - على ويندوز، في PowerShell: <span dir="ltr">`irm https://claude.ai/install.ps1 | iex`</span>
+   - على ماك، في Terminal: <span dir="ltr">`curl -fsSL https://claude.ai/install.sh | bash`</span>
+
+   أغلق النافذة وافتح نافذة جديدة، واكتب `claude` وسجّل الدخول بحسابك في Claude. ثم ثبّت [Node.js](https://nodejs.org) (اختر LTS) و[Git](https://git-scm.com/downloads). التراجع يحتاج إلى Git.
 2. افتح Terminal على ماك أو PowerShell على ويندوز، والصق هذين السطرين:
 
 </div>

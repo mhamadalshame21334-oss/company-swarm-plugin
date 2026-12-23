@@ -12,9 +12,10 @@ export class SavePoints {
 
   git(args, input) {
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+    const none = path.join(this.store, 'none'); // never made. Git on Windows cannot read the empty device there
     return new Promise((ok, no) => {
-      const p = execFile('git', ['--git-dir', this.store, '--work-tree', this.root, '-c', 'user.name=Village', '-c', 'user.email=village@localhost', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false', '-c', 'core.quotepath=false', '-c', 'core.longpaths=true', '-c', `core.hooksPath=${os.devNull}`, '-c', 'gc.auto=0', ...args],
-        { cwd: this.root, env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: os.devNull }, timeout: 90000, maxBuffer: 64e6, windowsHide: true }, (e, out, err) => (e ? no(new Error(String(err || e.message).trim().split('\n')[0])) : ok(out)));
+      const p = execFile('git', ['--git-dir', this.store, '--work-tree', this.root, '-c', 'user.name=Village', '-c', 'user.email=village@localhost', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false', '-c', 'core.quotepath=false', '-c', 'core.longpaths=true', '-c', `core.hooksPath=${none}`, '-c', 'gc.auto=0', ...args],
+        { cwd: this.root, env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: none }, timeout: 90000, maxBuffer: 64e6, windowsHide: true }, (e, out, err) => (e ? no(new Error(String(err || e.message).trim().split('\n')[0])) : ok(out)));
       p.stdin.on('error', () => {}); p.stdin.end(input || '');
     });
   }

@@ -10,7 +10,8 @@ const WORDS = {
     try: 'Try the practice village', get: 'Install it', office: 'The main office: six workers at their desks, each with a sign that says what they are doing now',
     install: 'Install it', installHint: 'You do this once. It takes a few minutes, and you do not need to know how to code.',
     steps: [
-      ['Get the two programs it needs', 'Install <a href="https://claude.com/claude-code">Claude Code</a> and sign in with your Claude account. Then install <a href="https://nodejs.org">Node.js</a> and choose the version called LTS.'],
+      ['Install Claude Code for the terminal', 'The Claude app alone is not enough for this step. Open PowerShell on Windows and paste this line. <a href="https://code.claude.com/docs/en/quickstart">On a Mac, use this page</a>. Then close the window, open a new one, type claude and sign in with your Claude account.', 'irm https://claude.ai/install.ps1 | iex'],
+      ['Get two small programs', 'Install <a href="https://nodejs.org">Node.js</a> and choose the version called LTS. Install <a href="https://git-scm.com/downloads">Git</a> too. The village needs it to undo a step.'],
       ['Add the village', 'Open the Terminal app on a Mac, or PowerShell on Windows. Paste these two lines and press Enter.', ADD],
       ['Open your project', 'Make a new folder for your project, or use one you have. In the same window, go to that folder and start Claude Code. Change the name to your own folder.', 'cd my-project\nclaude'],
       ['Open the village', 'Type this in Claude Code. You get a link. Open it in your browser.', '/company:company'],
@@ -55,7 +56,8 @@ const WORDS = {
     try: 'جرّب قرية التدريب', get: 'ثبّتها', office: 'المكتب الرئيسي: ستة عمّال على مكاتبهم، وفوق كل واحد لوحة تقول ماذا يفعل الآن',
     install: 'التثبيت', installHint: 'تفعل هذا مرة واحدة. يحتاج دقائق قليلة، ولا تحتاج إلى معرفة البرمجة.',
     steps: [
-      ['ثبّت البرنامجين المطلوبين', 'ثبّت <a href="https://claude.com/claude-code">Claude Code</a> وسجّل الدخول بحسابك في Claude. ثم ثبّت <a href="https://nodejs.org">Node.js</a> واختر النسخة التي اسمها LTS.'],
+      ['ثبّت Claude Code لنافذة الأوامر', 'تطبيق Claude وحده لا يكفي لهذه الخطوة. افتح PowerShell على ويندوز والصق هذا السطر. <a href="https://code.claude.com/docs/en/quickstart">على ماك، استخدم هذه الصفحة</a>. ثم أغلق النافذة وافتح نافذة جديدة، واكتب claude وسجّل الدخول بحسابك في Claude.', 'irm https://claude.ai/install.ps1 | iex'],
+      ['ثبّت برنامجين صغيرين', 'ثبّت <a href="https://nodejs.org">Node.js</a> واختر النسخة التي اسمها LTS. وثبّت <a href="https://git-scm.com/downloads">Git</a> أيضاً، فالقرية تحتاجه للتراجع عن خطوة.'],
       ['أضف القرية', 'افتح تطبيق Terminal على ماك، أو PowerShell على ويندوز. الصق هذين السطرين واضغط Enter.', ADD],
       ['افتح مشروعك', 'أنشئ مجلداً جديداً لمشروعك، أو استخدم مجلداً عندك. في النافذة نفسها، انتقل إلى المجلد وشغّل Claude Code. غيّر الاسم إلى اسم مجلدك.', 'cd my-project\nclaude'],
       ['افتح القرية', 'اكتب هذا في Claude Code. سيظهر لك رابط، افتحه في المتصفح.', '/company:company'],
