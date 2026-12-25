@@ -2,11 +2,35 @@
 export const SILENT = 15 * 60000; const HEAVY = 150000; const ORDER = { waiting: 0, stopped: 1, working: 2, quiet: 3, resting: 4, done: 5 };
 const FROM = { working: 'working', blocked: 'waiting', review_ready: 'waiting', done: 'done', failed: 'stopped', stopped: 'stopped' };
 
-// Several projects on one page: each has its own list, and each room says when it was last checked.
-export function building(lists, now) {
-  const rooms = lists.flatMap((l) => people([], l, now).map((r) => ({ ...r, at: Date.parse(l.at) || 0 })));
-  return rooms.sort((a, b) => ORDER[a.people.find((p) => !p.boss)?.state || 'resting'] - ORDER[b.people.find((p) => !p.boss)?.state || 'resting'] || b.at - a.at);
+const MODEL = ['opus', 'sonnet', 'haiku']; const same = (id) => String(id || '').replace(/^(session|cse)_/, '');
+const links = (x) => (Array.isArray(x) ? x : []).filter((r) => r && /^https:\/\/[^\s]+$/.test(r.url || '')).slice(-4).map((r) => ({ title: String(r.title || r.url), url: r.url }));
+const stepsOf = (x, busy) => { const of = Math.min(20, Math.max(0, x.of | 0)); const done = Math.min(of, Math.max(0, x.done | 0)); return Array.from({ length: of }, (_, i) => ({ s: i < done ? 'done' : i === done && busy ? 'now' : 'next', t: '' })); };
+function wear(p, x) { // facts that both the list and the worker can bring
+  if (x.job) p.job = String(x.job); if (x.skill) p.skill = String(x.skill); if (MODEL.includes(x.model)) p.model = x.model; if (Number(x.use) > 0) p.use = Math.max(p.use || 0, Number(x.use)); const r = links(x.results); if (r.length) p.results = r;
 }
+
+// Several projects on one page: each has its own list, what its workers wrote themselves, and the likes of the person.
+export function building(lists, now, works = [], marks = []) {
+  const rooms = lists.flatMap((l) => {
+    const place = { id: l.project?.id || '', name: String(l.project?.name || '') }; const ours = (x) => x && place.id && x.project === place.id; const threads = (l.threads || []).filter((t) => t && String(t.title).trim() !== '/pixels'); // opening the page is not a worker
+    const r = people([], { ...l, threads }, now)[0] || { ...place, people: [] };
+    for (const p of r.people) { const t = threads.find((x) => x.id === p.id); wear(p, t); p.steps = stepsOf(t, p.state === 'working'); if (p.state !== 'working' && p.state !== 'done' && t.memory >= HEAVY) p.tips.push(['heavy', Math.round(t.memory / 1000)]); }
+    for (const x of works.filter(ours)) {
+      const at = Math.min(Date.parse(x.at) || 0, now); let p = r.people.find((q) => same(q.id) === same(x.id)); if (!p) { p = { id: x.id, thread: x.thread, title: String(x.title || ''), place, state: 'resting', act: '', what: '', ask: '', steps: [], helpers: [], tips: [], seen: 0, since: 0 }; r.people.push(p); }
+      const newer = at >= p.seen && p.state !== 'done'; wear(p, x);
+      if (newer) { p.state = x.state === 'working' && now - at > SILENT ? 'quiet' : ['working', 'waiting', 'done', 'stopped'].includes(x.state) ? x.state : 'resting'; p.why = ''; p.doing = String(x.doing || ''); p.seen = at; p.since = at; if (x.of) p.steps = stepsOf(x, p.state === 'working'); }
+    }
+    if (!r.people.length) return [];
+    const mine = marks.filter(ours); const sum = r.people.reduce((n, p) => n + (p.use || 0), 0); const known = r.people.filter((p) => p.use).length; const key = (j) => String(j || '').trim().toLowerCase(); const jobs = {};
+    for (const m of mine) if (m.good && m.job) (jobs[key(m.job)] ||= { job: String(m.job), likes: 0 }).likes++;
+    for (const p of r.people) { const m = mine.find((x) => same(x.id) === same(p.id)); if (m) p.mark = m.good ? 'good' : 'bad'; p.likes = jobs[key(p.job)]?.likes || 0; if (p.use && known > 1) p.share = Math.round((p.use / sum) * 100); }
+    r.people.sort((a, c) => (Boolean(c.boss) - Boolean(a.boss)) || (ORDER[a.state] - ORDER[c.state]) || (c.seen - a.seen)); return [{ ...r, at: Date.parse(l.at) || 0, brief: String(l.brief || ''), jobs: Object.values(jobs).sort((a, c) => c.likes - a.likes) }];
+  });
+  const first = (r) => ORDER[r.people.find((p) => !p.boss)?.state || 'resting']; return rooms.sort((a, b) => first(a) - first(b) || b.at - a.at);
+}
+// What happened after the last visit: only people whose last news is newer.
+export function away(rooms, since) { return since ? rooms.flatMap((r) => r.people.filter((p) => !p.boss && ['done', 'waiting', 'stopped'].includes(p.state) && p.since > since).map((p) => ({ room: r, p }))) : []; }
+export const level = (likes) => 1 + Math.floor(likes / 3);
 export function people(notes, list, now) {
   const all = new Map(); const threads = Array.isArray(list?.threads) ? list.threads : []; const at = Date.parse(list?.at) || 0;
   for (const n of notes) if (n && typeof n.id === 'string') all.set(n.id, one(n, now));

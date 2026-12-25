@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Pixels</title>
-<meta name="claude:search" content="A live view of Claude at work, drawn as pixel art people in a cosy office. Each project, coordinator, thread and helper is a small character at a desk that writes, reads, waits for an answer or rests, with a line that says what it is doing now. For watching agents, like an office simulation game.">
+<meta name="claude:search" content="A live view of Claude at work, drawn as pixel art people in a cosy office. Each project, coordinator, thread and helper is a small character at a desk that writes, reads, waits for an answer or rests, with a line that says what it is doing now. A person can write to a worker or the coordinator, hire, let go and choose a model; the page prepares the message to send. For watching and leading agents, like an office simulation game.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Handjet:wght@600&family=Pixelify+Sans:wght@600&family=Rubik:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -12,10 +12,12 @@
 <header>
   <canvas id="wall" aria-hidden="true"></canvas>
   <div id="sign"><h1 id="title">Pixels</h1><p id="count" role="status"></p></div>
+  <button id="bell" type="button" hidden></button>
   <button id="lang" type="button">العربية</button>
 </header>
 <main id="rooms"></main>
 <p id="fresh"></p>
+<dialog id="talk" aria-labelledby="who"><form method="dialog" id="form"></form></dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>

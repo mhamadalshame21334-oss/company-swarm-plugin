@@ -1,6 +1,6 @@
 {
   "name": "pixels",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "See your Claude projects, agents and coordinator as pixel people, and what each one is doing now. Watching does not use your plan.",
   "author": { "name": "mhamadalshame21334-oss", "url": "https://github.com/mhamadalshame21334-oss" },
   "homepage": "https://github.com/mhamadalshame21334-oss/company-swarm-plugin/tree/main/pixels",
