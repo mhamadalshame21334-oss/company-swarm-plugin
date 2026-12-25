@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { apply, checklist, meaning } from '../pixels/hooks/watch.mjs';
-import { people } from '../pixels/page/people.js';
+import { building, people } from '../pixels/page/people.js';
 import { WORDS } from '../pixels/page/words.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const WATCH = path.join(ROOT, 'pixels/hooks/watch.mjs');
@@ -44,6 +44,10 @@ test('people never claim more than is known', () => {
   const now = 1e12; const list = { at: new Date(now).toISOString(), project: { id: 'chan_1', name: 'G' }, threads: [{ id: 'cse_1', title: 'A', state: 'working', seen: new Date(now).toISOString() }, { id: 'cse_2', title: 'B', state: 'review_ready' }, { id: 'cse_3', title: 'C', state: 'done' }] };
   const at = (t, notes = []) => Object.fromEntries(people(notes, list, t)[0].people.map((p) => [p.id, p.state])); assert.deepEqual(at(now), { cse_1: 'working', cse_2: 'waiting', cse_3: 'done' }); assert.equal(at(now + 3600000).cse_1, 'quiet');
   assert.equal(at(now + 60000, [{ id: 'cse_1', state: 'resting', seen: now + 50000, place: { id: 'project', name: '' } }]).cse_1, 'resting'); assert.equal(people([{ id: 'x', state: 'working', seen: now - 3600000 }], null, now)[0].people[0].state, 'quiet');
+});
+test('several projects share one page, the one that needs an answer first', () => {
+  const now = 1e12; const at = new Date(now).toISOString(); const list = (id, state, more) => ({ at, project: { id: `chan_${id}`, name: id }, threads: [{ id: `cse_${id}`, title: 't', state, seen: at }, ...(more || [])] });
+  const rooms = building([list('a', 'done'), list('b', 'blocked', [{ id: 'boss_b', boss: true, state: 'resting', seen: at }]), {}], now); assert.deepEqual(rooms.map((r) => r.name), ['b', 'a']); assert.equal(rooms[0].people[0].boss, true); assert.equal(rooms[0].at, now);
 });
 test('the watcher works as a program, survives nonsense and shares notes only inside a project', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pixels-')); const shared = path.join(dir, 'shared'); fs.mkdirSync(shared); const env = { ...process.env, PIXELS_HOME: path.join(dir, 'home'), PIXELS_SHARED: shared, CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_7', CLAUDE_CODE_PROJECTS_SESSION: '' };

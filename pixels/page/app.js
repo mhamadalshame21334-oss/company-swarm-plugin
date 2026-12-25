@@ -1,5 +1,5 @@
 import { SIZE, SMALL, floor, hash, helper, looks, person, wall } from './art.js';
-import { people } from './people.js';
+import { building, people } from './people.js';
 import { WORDS } from './words.js';
 
 const $ = (id) => document.getElementById(id); const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -21,10 +21,17 @@ async function fromProject() {
   return { notes: [...memory.values()].map((x) => x.note).filter((n) => now - n.seen < 14 * 86400000), list };
 }
 
+// One page for all projects: /pixels writes one list per project, and a new one appears here by itself.
+function fromShelf(db) {
+  const late = setTimeout(() => { if (!news) { trouble = 'lost'; render(); } }, 10000);
+  db.collection('projects').onSnapshot((snap) => { if (!snap.metadata.fromCache) { clearTimeout(late); trouble = ''; } if (snap.metadata.fromCache && snap.empty) return; news = { notes: [], lists: snap.docs.map((d) => d.data()) }; render(); }, () => { clearTimeout(late); trouble = 'lost'; render(); });
+  setInterval(render, 20000);
+}
+
 function says(p, w) { // the main line and the small line
   const act = p.state === 'working' && p.act && w[p.act] ? w[p.act](p.what) : ''; const step = p.steps.find((x) => x.s === 'now')?.t;
-  if (p.state === 'waiting') return [p.ask || (p.why === 'look' ? w.look : w.asks), ''];
-  if (p.state === 'working') return step ? [step, act] : [act || w.working, ''];
+  if (p.state === 'waiting') return [p.ask || p.doing || (p.why === 'look' ? w.look : w.asks), ''];
+  if (p.state === 'working') return step ? [step, act] : [p.doing || act || w.working, ''];
   if (p.state === 'quiet') return [step || w.noNews(ago(p.seen)), step ? w.noNews(ago(p.seen)) : ''];
   return [p.state === 'done' ? w.finished : p.state === 'stopped' ? (p.why === 'limit' ? w.limit : w.broke) : w.free, ''];
 }
@@ -42,13 +49,13 @@ function card(p, w, room) {
 }
 function render() {
   const w = WORDS[lang]; document.documentElement.lang = lang; document.documentElement.dir = w.dir; $('lang').textContent = w.other; $('lang').lang = lang === 'ar' ? 'en' : 'ar';
-  const rooms = news ? people(news.notes, news.list, Date.now()) : []; const all = rooms.flatMap((r) => r.people); const n = (s) => all.filter((p) => s.includes(p.state)).length;
+  const rooms = news?.lists ? building(news.lists, Date.now()) : news ? people(news.notes, news.list, Date.now()) : []; const all = rooms.flatMap((r) => r.people); const n = (s) => all.filter((p) => s.includes(p.state)).length;
   $('title').textContent = rooms.length === 1 && rooms[0].name ? rooms[0].name : w.title; $('title').dir = 'auto';
   const waiting = n(['waiting', 'stopped']); const rest = n(['resting', 'quiet', 'done']); $('count').textContent = all.length ? [n(['working']) && w.nWorking(n(['working'])), waiting && w.nWaiting(waiting), rest && w.nOther(rest)].filter(Boolean).join(' · ') : '';
-  const newest = Math.max(0, ...all.filter((p) => !p.old).map((p) => p.seen)); $('fresh').textContent = !news ? '' : trouble ? w.lost : newest || local ? w.live : all.length ? w.asOf(ago(Date.parse(news.list?.at) || 0)) : '';
-  const shape = JSON.stringify([lang, trouble, Boolean(news), rooms, all.map((p) => ago(p.seen))]); if (shape === drawn) return; drawn = shape;
+  const newest = Math.max(0, ...all.filter((p) => !p.old).map((p) => p.seen)); $('fresh').textContent = !news || (news.lists && !trouble) ? '' : trouble ? w.lost : newest || local ? w.live : all.length ? w.asOf(ago(Date.parse(news.list?.at) || 0)) : '';
+  const shape = JSON.stringify([lang, trouble, Boolean(news), rooms, rooms.map((r) => r.at && ago(r.at)), all.map((p) => ago(p.seen))]); if (shape === drawn) return; drawn = shape;
   const focus = document.activeElement?.closest?.('main') ? document.activeElement.getAttribute('aria-label') : null; actors = []; const main = $('rooms');
-  if (!all.length) { const box = make('div', 'empty'); const c = canvas(SIZE); actors.push({ ctx: c.getContext('2d'), who: { look: looks('door'), state: trouble === 'refused' ? 'stopped' : news ? 'quiet' : 'working', act: 'think', seed: 3 } }); const [a, b] = trouble === 'refused' ? [w.refused, w.refusedText] : trouble ? [w.lost, ''] : news ? [w.empty, w.emptyText] : [w.loading, '']; box.append(c, make('h2', '', a), make('p', '', b)); main.replaceChildren(box); } else main.replaceChildren(...rooms.map((r) => { const s = make('section'); if (rooms.length > 1) { const h = make('h2', '', r.name || w.room); h.dir = 'auto'; s.append(h); } const ul = make('ul', 'desks'); ul.append(...r.people.map((p) => card(p, w, r))); s.append(ul); return s; }));
+  if (!all.length) { const box = make('div', 'empty'); const c = canvas(SIZE); actors.push({ ctx: c.getContext('2d'), who: { look: looks('door'), state: trouble === 'refused' ? 'stopped' : news ? 'quiet' : 'working', act: 'think', seed: 3 } }); const [a, b] = trouble === 'refused' ? [w.refused, w.refusedText] : trouble ? [w.lost, ''] : news ? [w.empty, news.lists ? w.emptyShelf : w.emptyText] : [w.loading, '']; box.append(c, make('h2', '', a), make('p', '', b)); main.replaceChildren(box); } else main.replaceChildren(...rooms.map((r) => { const s = make('section'); if (rooms.length > 1) { const h = make('h2', '', r.name || w.room); h.dir = 'auto'; s.append(h); } if (r.at) s.append(make('p', 'when', w.asOf(ago(r.at)))); const ul = make('ul', 'desks'); ul.append(...r.people.map((p) => card(p, w, r))); s.append(ul); return s; }));
   if (focus) [...main.querySelectorAll('a')].find((x) => x.getAttribute('aria-label') === focus)?.focus(); paint(performance.now());
 }
 function paint(t) { for (const a of actors) { if (a.small) helper(a.ctx, a.small, t + a.seed); else { a.who.night = night; person(a.ctx, a.who, t); } } }
@@ -65,4 +72,5 @@ async function follow() {
 }
 $('lang').addEventListener('click', () => { lang = lang === 'ar' ? 'en' : 'ar'; keep.set('pixels-lang', lang); render(); });
 addEventListener('resize', dress); darkness.addEventListener('change', dress); new MutationObserver(dress).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); calm.addEventListener('change', () => requestAnimationFrame(tick));
-setInterval(dress, 60000); dress(); render(); requestAnimationFrame(tick); follow();
+setInterval(dress, 60000); dress(); render(); requestAnimationFrame(tick);
+(async () => { const db = local ? null : await window.claude?.use?.('db').catch(() => null); if (db) fromShelf(db); else follow(); })();
