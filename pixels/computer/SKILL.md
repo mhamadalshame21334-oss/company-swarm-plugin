@@ -10,7 +10,7 @@ Reply in the user's language, in short simple words. Do not poll or schedule che
 ## Open the page
 
 1. When this is a real project folder, not the home folder, and it has no `pixels/brief.md`, do the First run before this.
-2. Run `node` with the full path of `.claude/pixels-app/serve.mjs` in the user's home folder. Give the link it prints, in one line. It shows every Claude Code on this computer.
+2. Run `node` with the full path of `.claude/pixels-app/plugin/serve.mjs` in the user's home folder. Give the link it prints, in one line. It shows every Claude Code on this computer.
 
 ## First run
 
