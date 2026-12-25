@@ -86,6 +86,17 @@ Cursor, Windsurf, Codex and Antigravity still use the older office. Download thi
 
 <div dir="rtl">
 
+## Pixels: only watch
+
+A much smaller second skill with one job: it shows your Claude projects, the coordinator, the threads and their helpers as pixel people, and what each one is doing now.
+
+![Pixel people at their desks in a small office: one is free, one asks a question, one has stopped](public/site/pixels.png)
+
+- **On your computer:** paste `claude plugin install pixels@company-village` after step 2 above. Then type `/pixels:pixels` in Claude Code. It shows every Claude Code on this computer.
+- **In Claude projects:** open [your plugins](https://claude.ai/customize/plugins), press **Add**, then **Add marketplace**, and give `mhamadalshame21334-oss/company-swarm-plugin`. Add **Pixels**. In a project, write `/pixels`. Threads that start after this show their work live.
+
+Watching uses nothing from your plan. Only opening it with `/pixels` is one short message. When Claude runs the same command three times and gets the same answer, it gets one short hint to stop. The page also shows who changed code without running anything after it, and who carries a long memory. Your commands are never saved, only their short description.
+
 # قرية الشركة
 
 اكتب فكرتك، وقرية صغيرة من عمّال الذكاء الاصطناعي تخطّطها وتصمّمها وتبنيها وتفحصها وأنت تشاهد. تعمل داخل **Claude Code** على **اشتراكك أنت في Claude**، بلا مفتاح API.
@@ -161,3 +172,12 @@ claude
 - **تقول القرية إن Claude Code مغلق:** افتحه في المجلد نفسه واكتب الأمر من جديد. خطتك ما زالت هناك.
 
 </div>
+
+## بكسلز: للمشاهدة فقط
+
+مهارة ثانية أصغر بكثير، لها هدف واحد: تعرض مشاريعك في كلود والمنسّق والمحادثات ومساعديها كشخصيات بكسل، وماذا يفعل كل واحد الآن.
+
+- **على جهازك:** الصق `claude plugin install pixels@company-village` بعد الخطوة 2 أعلاه، ثم اكتب `/pixels:pixels` في Claude Code. تعرض كل نوافذ Claude Code على هذا الجهاز.
+- **في مشاريع كلود:** افتح [إضافاتك](https://claude.ai/customize/plugins)، اضغط **Add** ثم **Add marketplace**، واكتب `mhamadalshame21334-oss/company-swarm-plugin`، ثم أضف **Pixels**. اكتب `/pixels` داخل المشروع. المحادثات التي تبدأ بعد ذلك تعرض عملها مباشرة.
+
+المشاهدة لا تستهلك شيئًا من خطتك. فتحها فقط بكتابة `/pixels` رسالة قصيرة واحدة. إذا شغّل كلود الأمر نفسه ثلاث مرات وحصل على الجواب نفسه، يصله تنبيه قصير واحد ليتوقف. وتبيّن الصفحة من عدّل ملفات برمجية ولم يشغّل شيئًا بعدها، ومن صارت ذاكرته طويلة. أوامرك لا تُحفظ أبدًا، بل وصفها القصير فقط.

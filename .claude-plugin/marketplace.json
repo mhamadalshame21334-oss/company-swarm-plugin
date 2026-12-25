@@ -9,6 +9,11 @@
       "name": "company",
       "source": "./",
       "description": "A cozy 3D village where a team of AI workers builds your idea, on your own Claude plan. No API key."
+    },
+    {
+      "name": "pixels",
+      "source": "./pixels",
+      "description": "See your Claude projects, agents and coordinator as pixel people, and what each one is doing now. Watching does not use your plan."
     }
   ]
 }

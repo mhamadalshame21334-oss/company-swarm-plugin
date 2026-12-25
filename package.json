@@ -11,7 +11,7 @@
   "scripts": {
     "start": "node server/office-server.mjs",
     "mcp": "node mcp/village-mcp.mjs",
-    "test": "node --test tests/plugin.test.mjs tests/village.test.mjs",
+    "test": "node --test tests/plugin.test.mjs tests/village.test.mjs tests/pixels.test.mjs",
     "package": "node scripts/package-release.mjs",
     "pipeline:images": "python3 scripts/ubuntu_character_pipeline/process_nanobanana_sheets.py",
     "pipeline:blender": "blender -b -P scripts/ubuntu_character_pipeline/blender_build_characters.py",
