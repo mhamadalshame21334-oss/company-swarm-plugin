@@ -17,7 +17,7 @@ The page can also live on claude.ai as a private artifact, where every Claude pr
 
 **Find it.** Look for the artifact "My companies" in the user's artifacts. If there is none and the user wants one:
 
-1. Run `node scripts/pack-online.mjs <new empty folder>` from this plugin. It copies the page and nothing else.
+1. Run `node scripts/pack-online.mjs <new empty folder>` from this plugin, with a folder in your home folder. It copies the page and nothing else.
 2. Publish every file of that folder as one new artifact with the title "My companies". It starts private.
 3. Declare the `db` capability with the rule `{"path": "", "read": "view", "write": "owner"}`.
 

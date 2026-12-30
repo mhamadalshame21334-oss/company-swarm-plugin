@@ -37,7 +37,7 @@ const looks = store.get('looks', {}); const bubbles = new Map(); const sound = n
 const pair = (row, i) => row && row[(lang === 'ar' ? 2 : 0) + i];
 const nameOf = (a) => (lang === 'ar' && NAMES[a?.name]) || a?.name || '';
 const jobRow = (a) => TITLES[a.id] || JOBS[a.rolePreset];
-const jobOf = (a) => pair(jobRow(a), 0) || a.title || '';
+const jobOf = (a) => here()?.live && a.title ? a.title : pair(jobRow(a), 0) || a.title || '';
 const companyName = (c) => {
   if (!c) return '';
   const stock = ['Software Development HQ', 'UI/UX Design Studio', 'Game Development Studio', 'Video Development Studio', 'Security Observatory', 'Main office', DEPARTMENTS[c.template]?.label];
@@ -228,13 +228,13 @@ function paintPlaces() { // the square, then the floors of the company you are i
   $('places').innerHTML = `<button data-act="enter" data-id="${HOME}" class="${place === HOME ? 'on' : ''}" ${place === HOME ? 'aria-current="page"' : ''}><img src="./art/i-village.webp" alt=""><span>${esc(w.square)}</span></button>${list.map((c) => { const ask = isOwn() && staff(c.id).some((a) => statusOf(a) === 'blocked'); return `<button data-act="enter" data-id="${esc(c.id)}" class="${place === c.id ? 'on' : ''} ${ask ? 'ask' : ''}" ${place === c.id ? 'aria-current="page"' : ''}>${tile(c, c.plotIndex + 1)}<span>${esc(companyName(c))}</span><em>${staff(c.id).length}</em></button>`; }).join('')}`;
 }
 function paintDock() {
-  $('dock').innerHTML = DOCK.filter((id) => (id !== 'connect' || snap.mode !== 'live') && (!snap.lobby || ['village', 'connect'].includes(id))).map((id) => `<button data-act="dock" data-id="${id}" class="${open === id ? 'on' : ''}"><img src="./art/i-${id}.webp" alt=""><span>${w.dock[id]}</span></button>`).join('');
+  $('dock').innerHTML = DOCK.filter((id) => (id !== 'connect' || snap.mode !== 'live') && (!snap.lobby || ['village', 'connect'].includes(id) || (id === 'map' && here()))).map((id) => `<button data-act="dock" data-id="${id}" class="${open === id ? 'on' : ''}"><img src="./art/i-${id}.webp" alt=""><span>${w.dock[id]}</span></button>`).join('');
 }
 
 // ---------- panels ----------
 const tierPick = (value, attrs) => `<select ${attrs} aria-label="${w.power}">${Object.keys(TIERS).map((t) => `<option value="${t}" ${tierOf(value) === t ? 'selected' : ''}>${w.model[t]}</option>`).join('')}</select>`;
 const picture = (art, extra = '') => `<span class="pic" style="background-image:url(./art/${art}.webp)">${extra}</span>`;
-const modelName = (a) => a.id === 'pm' ? w.leadModel : w.model[tierOf(a.llmModel)];
+const modelName = (a) => a.id === 'pm' && !here()?.live ? w.leadModel : a.llmModel || a.model ? w.model[tierOf(a.llmModel || a.model)] : ''; // an AI we do not know is not named
 const PAGES = ['type', 'structure', 'crew', 'idea']; const GRILLS = ['none', 'quick', 'normal', 'deep'];
 const TYPE_ART = { software: 'office', design: 'bakery', game: 'green', video: 'station', full_launch: 'cottage' };
 // The first limit: a quarter of the 5 hours. Without the plan bar, a number of tokens does that job.
@@ -282,8 +282,8 @@ const PANELS = {
   },
   // the same cables as in the rooms, flat, for the whole company at once
   map() {
-    const crew = crewNow(); const links = linksNow(); const rows = [...floorsNow()].reverse().map((f) => [f, staff(f.id)]).filter(([, l]) => l.length); const W = 760; const H = 118; const at2 = {};
-    rows.forEach(([, l], r) => l.forEach((a, i) => { const x = 150 + ((i + 0.5) * (W - 160)) / l.length; at2[a.id] = [lang === 'ar' ? W - x : x, r * H + 50]; })); const by = (id) => crew.find((a) => a.id === id);
+    const crew = crewNow(); const links = linksNow(); const rows = [...floorsNow()].reverse().map((f) => [f, staff(f.id)]).filter(([, l]) => l.length); const slim = innerWidth < 760; const W = slim ? 360 : 760; const H = 118; const left = slim ? 84 : 150; const at2 = {};
+    rows.forEach(([, l], r) => l.forEach((a, i) => { const x = left + ((i + 0.5) * (W - left - 10)) / l.length; at2[a.id] = [lang === 'ar' ? W - x : x, r * H + 50]; })); const by = (id) => crew.find((a) => a.id === id);
     const wire = (l, i) => { const [x0, y0] = at2[l.a] || []; const [x1, y1] = at2[l.b] || []; if (x0 == null || x1 == null) return ''; const off = { lead: 0, pass: 9, talk: -9 }[l.k]; const same = Math.abs(y0 - y1) < 5; const d = same ? `M${x0 + off} ${y0}Q${(x0 + x1) / 2} ${y0 - 46 - Math.abs(x0 - x1) * 0.12 + off} ${x1 + off} ${y1}` : `M${x0 + off} ${y0}C${x0 + off} ${(y0 + y1) / 2} ${x1 + off} ${(y0 + y1) / 2} ${x1 + off} ${y1}`; return `<path id="w${i}" d="${d}" class="wire ${l.on ? 'on' : ''}" stroke="${CABLE[l.k]}"/>`; };
     const word = { lead: w.map.lead, pass: w.map.pass, talk: w.map.talk };
     return { title: w.map.title, hint: w.map.hint, wide: true, body: `<p class="legend">${Object.keys(CABLE).map((k) => `<span><i style="background:${CABLE[k]}"></i>${w.map.kind[k]}</span>`).join('')}</p>${crew.length ? `<svg class="wires" viewBox="0 0 ${W} ${rows.length * H}" role="img" aria-label="${w.map.title}">${rows.map(([f], r) => `<rect x="2" y="${r * H + 2}" width="${W - 4}" height="${H - 6}" rx="8" fill="${colourOf(f)}" opacity=".16"/><rect x="${lang === 'ar' ? W - 11 : 2}" y="${r * H + 2}" width="9" height="${H - 6}" rx="4" fill="${colourOf(f)}"/><text x="${lang === 'ar' ? W - 22 : 22}" y="${r * H + 26}" class="fl">${esc(w.co.floorN(f.plotIndex))}</text><text x="${lang === 'ar' ? W - 22 : 22}" y="${r * H + 47}">${esc(companyName(f))}</text>`).join('')}${links.map(wire).join('')}${rows.flatMap(([, l]) => l).map((a) => { const [x, y] = at2[a.id]; return `<g class="node" data-act="who" data-id="${esc(a.id)}" role="button" tabindex="0" aria-label="${esc(nameOf(a))}"><rect x="${x - 21}" y="${y - 21}" width="42" height="42" rx="7" fill="#e4d3ab" stroke="${statusOf(a) === 'working' ? '#596946' : '#3a2a20'}" stroke-width="3"/><image href="./art/${esc(cast[a.id])}.webp" x="${x - 19}" y="${y - 19}" width="38" height="38" preserveAspectRatio="xMidYMin slice"/><text x="${x}" y="${y + 37}" text-anchor="middle">${esc(nameOf(a))}</text><text x="${x}" y="${y + 53}" text-anchor="middle" class="md">${esc(modelName(a))}</text></g>`; }).join('')}</svg>` : ''}
@@ -357,7 +357,7 @@ const PANELS = {
       ${n.news.filter((m) => !['file', 'sent', 'joined'].includes(m.k)).slice(0, 14).map(post).join('') || `<p class="none">${w.awayQuiet}</p>`}`, foot: `${snap.result ? `<button class="btn plain" data-act="dock" data-id="result">${w.dock.result}</button>` : ''}<span class="push"></span><button class="btn go" data-act="close">${w.okay}</button>` };
   },
   who() {
-    if (!isOwn()) { const a = crewNow().find((x) => x.id === chosen); if (!a) return null; const c = here(); return { title: nameOf(a), hint: `${jobOf(a)} · ${modelName(a)}`, side: true, portrait: faceOf(a, 'large'), body: `<p class="note">${c.live ? w.co.liveNote : w.co.seen(clockOf(c.at), new Date(c.at).toLocaleDateString(w.locale))}</p>${a.brief ? `<h3 class="group">${w.co.lastJob}</h3><p dir="auto">${esc(a.brief)}</p>` : ''}${wiresOf(a)}`, foot: c.url ? `<a class="btn go" href="${esc(c.url)}" target="_blank" rel="noopener">${w.co.openThread}</a>` : c.go ? `<a class="btn go" href="${esc(c.go.desktop)}">${w.co.desktop}</a>` : '' }; }
+    if (!isOwn()) { const a = crewNow().find((x) => x.id === chosen); if (!a) return null; const c = here(); return { title: nameOf(a), hint: [jobOf(a), modelName(a)].filter(Boolean).join(' · '), side: true, portrait: faceOf(a, 'large'), body: `<p class="note">${c.live ? w.co.liveNote : w.co.seen(clockOf(c.at), new Date(c.at).toLocaleDateString(w.locale))}</p>${a.brief ? `<h3 class="group">${w.co.lastJob}</h3><p dir="auto">${esc(a.brief)}</p>` : ''}${wiresOf(a)}`, foot: c.url ? `<a class="btn go" href="${esc(c.url)}" target="_blank" rel="noopener">${w.co.openThread}</a>` : c.go ? `<a class="btn go" href="${esc(c.go.desktop)}">${w.co.desktop}</a>` : '' }; }
     const a = snap.agents[chosen]; if (!a) return null;
     const c = snap.companies[a.companyId]; let body;
     if (tab === 'chat') {
