@@ -65,6 +65,7 @@ export class HookDesk {
     const { store } = this; const tool = p.tool_name; const input = p.tool_input || {}; const s = store.state;
     const who = this.who(p); if (p.agent_id && who) this.begin(p, who); if (OURS.test(tool)) return {};
     const planning = s.draft?.status === 'reading' && !p.agent_id;
+    if (planning && (tool === 'Agent' || tool === 'Task') && /(^|:)planner$/.test(input.subagent_type || '')) return {}; // it can only read
     if (planning && (WRITERS.has(tool) || tool === 'Agent' || tool === 'Task')) return deny('The user has not pressed Start yet. Only read now. Send the plan with village_propose.');
     const a = s.agents[who]; const name = a?.name || 'Claude';
     if (p.agent_id && store.gone?.has(p.agent_id)) return deny(`The user let ${store.gone.get(p.agent_id)} go. Stop working now and end your turn with one line that says what is unfinished.`);
@@ -74,10 +75,13 @@ export class HookDesk {
     if (writes.some((f) => path.relative(store.dir, f) === '' || inside(store.dir, f))) return deny('The village keeps its own notes in .company. Use the village tools to change them.');
     if (tool === 'Agent' || tool === 'Task') {
       const said = /^\s*Worker:\s*([\w-]+)/m.exec(input.prompt || '')?.[1]; const w = s.agents[said];
-      if (said && !w) return deny(`Nobody called "${said}" is in the team. People: ${Object.keys(s.agents).join(', ')}.`);
-      if (w) this.send(said, input.description);
+      if (!w) return deny(`Only the people the user picked may work here. The first line of the prompt must be "Worker: <id>". People: ${Object.keys(s.agents).join(', ')}.`);
+      if (w === store.lead()) return deny(`${w.name} is you. Give the work to one of the others, or do it yourself.`);
+      const model = store.modelOf(said); if (input.model !== model) return deny(`${w.name} works with ${model}. Start them again with model "${model}".`);
+      const full = this.crowded(w); if (full) return deny(full);
+      this.send(said, input.description);
     }
-    if (tool === 'SendMessage') { const w = Object.values(s.agents).find((x) => x.last && (x.last === input.to || x.last === input.recipient)); if (w && !w.run) this.send(w.id, input.summary || ''); }
+    if (tool === 'SendMessage') { const w = Object.values(s.agents).find((x) => x.last && (x.last === input.to || x.last === input.recipient)); if (w && !w.run) { const full = this.crowded(w); if (full) return deny(full); this.send(w.id, input.summary || ''); } }
     if (a?.paused) {
       const back = await store.until(() => !s.agents[who]?.paused, WAIT, signal);
       if (!back) return deny('The user asked you to take a break and has not called you back yet. End your turn with one line about where you stopped.');
@@ -95,6 +99,9 @@ export class HookDesk {
     }
     this.show(p, a); return {};
   }
+
+  /** The user chose how many people work at the same time. */
+  crowded(w) { const { store } = this; const n = store.state.atOnce || 1; const busy = store.working().filter((x) => x !== w); return busy.length >= n && `The user lets ${n} ${n === 1 ? 'person' : 'people'} work at the same time, and ${busy.map((x) => x.name).join(', ')} ${busy.length === 1 ? 'is' : 'are'} working. End your turn and start ${w.name} when a worker is done.`; }
 
   send(who, text) { const { store } = this; this.queue.push(who); store.touch(who, { starting: Date.now(), status: 'working', act: { k: 'start' }, currentActivity: cut(text, 120) }); if (text) store.news(who, 'sent', { text: cut(text, 160) }); }
 

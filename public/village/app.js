@@ -1,8 +1,8 @@
-// The village: screens, people and buildings. Everything shown comes from the snapshot that link.js brings.
-import { GRILL_QUESTIONS, recommendStaffing } from '../js/staffing-advisor.js';
+// The companies: screens, people and floors. Everything shown comes from the snapshot that link.js brings.
 import { OfficeAudioEngine } from '../js/audio-engine.js';
 import { connect } from './link.js';
-import { fitTeam } from './team.js';
+import { CREW, DEPARTMENTS, MAX_AGENTS, MAX_FLOORS, STRUCTURES, TYPES, floorsOf, peopleFor, person, simplePlan, suggested } from './structure.js';
+import { CABLE } from './cables.js';
 import { createStage } from './stage.js';
 import { WORDS, BUILDINGS, JOBS, TITLES, NAMES, STEPS, READY } from './words.js';
 
@@ -10,27 +10,26 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(`village_${k}`)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(`village_${k}`, JSON.stringify(v)); } catch { /* private window */ } } };
 
-const HOME = 'home'; const START = 'start'; // START is the cottage where a new project begins
-const PLACE = { loft_hq: 'office', bakery_cafe: 'bakery', greenhouse: 'green', train_station: 'station', observatory: 'tower', studio_cottage: 'cottage' };
-// Who looks like whom. The first number is the person in that painting.
+const HOME = 'home'; const START = 'start'; // START is the cottage where a new company begins
+// Who looks like whom
 const LOOKS = {
-  pm: 'office-4', po: 'office-1', 'frontend-dev': 'office-3', 'backend-dev': 'office-0', architect: 'office-2', 'qa-verifier': 'x-office-front',
+  pm: 'office-4', po: 'office-1', 'frontend-dev': 'office-3', 'backend-dev': 'office-0', architect: 'office-2', 'qa-verifier': 'x-office-front', release: 'station-3', 'sec-auditor': 'tower-0',
   designer: 'bakery-1', kiki: 'bakery-2', chihiro: 'bakery-0', 'game-designer': 'green-2', 'gameplay-dev': 'green-1', 'game-artist': 'green-0',
   solo: 'x-botanist-front', 'video-director': 'station-1', 'vfx-editor': 'station-4', 'sound-producer': 'station-2',
 };
-// People that stand free of their painting, so they can work anywhere
-const FREE = ['x-office-front', 'x-baker-front', 'x-botanist-front', 'office-3', 'office-4', 'bakery-0', 'bakery-3', 'green-0', 'green-3', 'station-0', 'station-1', 'station-2', 'station-3'];
-const WEAR = [...FREE, 'office-0', 'office-1', 'office-2', 'green-1', 'green-2', 'station-4', 'station-5', 'tower-0', 'tower-1', 'tower-2'];
+const WEAR = ['x-office-front', 'x-baker-front', 'x-botanist-front', 'office-3', 'office-4', 'bakery-0', 'bakery-3', 'green-0', 'green-3', 'station-0', 'station-1', 'station-2', 'station-3', 'office-0', 'office-1', 'office-2', 'green-1', 'green-2', 'station-4', 'station-5', 'tower-0', 'tower-1', 'tower-2'];
+const FREE = WEAR.slice(0, 13);
 const TIERS = { quick: 'haiku', balanced: 'sonnet', strong: 'opus' };
 const tierOf = (m = '') => (/carbon|opus/i.test(m) ? 'strong' : /neon|sonnet/i.test(m) ? 'balanced' : 'quick');
 const STATUS = ['working', 'war_room', 'waiting', 'idle', 'blocked', 'done'];
-const DOCK = ['village', 'project', 'plan', 'result', 'team', 'build', 'memory', 'rules', 'cost', 'news', 'connect'];
+const DOCK = ['village', 'project', 'plan', 'map', 'result', 'team', 'build', 'memory', 'rules', 'cost', 'news', 'connect'];
 const COLS = ['backlog', 'in_progress', 'qa', 'done'];
 
 let lang = store.get('lang', (navigator.language || '').startsWith('ar') ? 'ar' : 'en');
 let w = WORDS[lang];
-let snap = null; let link = null; let lost = false; let away = null; let scene = null; let painted = {};
-let place = 'main-hq'; let mine = store.get('me', 'x-botanist-front'); let open = null; let chosen = null; let tab = 'chat'; let soundOn = false;
+let snap = null; let link = null; let lost = false; let away = null; let scene = null;
+let place = 'main-hq'; let at = null; // at: the company you are in, null is the one of this project
+let made = null;  let mine = store.get('me', 'x-botanist-front'); let open = null; let chosen = null; let tab = 'chat'; let soundOn = false;
 let draft = null; let hire = null; let picked = new Set(); let sure = null; let shown = null; let ring = null;
 const looks = store.get('looks', {}); const bubbles = new Map(); const sound = new OfficeAudioEngine();
 
@@ -41,8 +40,7 @@ const jobRow = (a) => TITLES[a.id] || JOBS[a.rolePreset];
 const jobOf = (a) => pair(jobRow(a), 0) || a.title || '';
 const companyName = (c) => {
   if (!c) return '';
-  const known = snap.companyTemplates?.[c.template]?.label;
-  const stock = ['Software Development HQ', 'UI/UX Design Studio', 'Game Development Studio', 'Video Development Studio', 'Security Observatory', known];
+  const stock = ['Software Development HQ', 'UI/UX Design Studio', 'Game Development Studio', 'Video Development Studio', 'Security Observatory', 'Main office', DEPARTMENTS[c.template]?.label];
   return stock.includes(c.name) ? pair(BUILDINGS[c.template], 0) || c.name : c.name;
 };
 const purposeOf = (c) => pair(BUILDINGS[c.template], 1) || c.purpose || '';
@@ -66,49 +64,57 @@ const statusOf = (a) => (asking(a) ? 'blocked' : STATUS.includes(a.status) ? a.s
 // ---------- people and paintings ----------
 const agents = () => Object.values(snap?.agents || {});
 const companies = () => Object.values(snap?.companies || {}).sort((a, b) => a.plotIndex - b.plotIndex);
-const staff = (id) => agents().filter((a) => a.companyId === id);
-const artOfPlace = (c) => PLACE[c?.archStyle] || 'cottage';
-const fixed = (art) => !art.startsWith('x-') && !FREE.includes(art); // painted sitting down, stays in its own picture
+const staff = (id) => crewNow().filter((a) => a.companyId === id);
+const colourOf = (c) => DEPARTMENTS[c?.template]?.colour || '#a67c56';
+const tile = (c, n) => `<span class="tile" style="--c:${colourOf(c)}">${n}</span>`;
+
+// ---------- all companies. Your own is live, the others are the card that each one wrote about itself ----------
+const own = () => ({ id: snap.id || 'here', own: true, open: true, name: snap.project?.name, phase: snap.phase, state: snap.questions?.length ? 'ask' : agents().some((a) => a.status === 'working') ? 'working' : snap.phase === 'finished' ? 'done' : 'ready', steps: { done: steps().filter((s) => s.status === 'done').length, all: steps().length }, floors: companies(), people: agents() });
+const town = () => { const list = (snap.city || []).map((c) => (c.own ? own() : c)); if (!snap.lobby && !list.some((c) => c.own)) list.unshift(own()); return list; };
+const isOwn = () => !snap.lobby && (!at || at === (snap.id || 'here'));
+const here = () => (isOwn() ? own() : town().find((c) => c.id === at));
+const floorsNow = () => (isOwn() ? companies() : (here()?.floors || []).map((f, i) => ({ ...f, plotIndex: i })));
+const crewNow = () => (isOwn() ? agents() : (here()?.people || []).map((p) => ({ id: p.id, name: p.name, title: p.title, rolePreset: p.role, companyId: p.floor, llmModel: p.model, status: p.status || 'idle', brief: p.doing || '', currentActivity: p.doing || '', screenTitle: p.doing || '', asleep: !here().live })));
+const linksNow = () => (isOwn() ? snap.links : here()?.links) || [];
+const hash = (t = '') => [...t].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
 let cast = {};
 function dress() {
-  cast = {};
-  for (const c of companies()) {
-    const here = artOfPlace(c); const used = new Set(); const rest = [];
-    for (const a of staff(c.id)) {
-      const like = looks[a.id] || LOOKS[a.id];
-      if (like && !used.has(like) && (!fixed(like) || like.startsWith(`${here}-`))) { cast[a.id] = like; used.add(like); } else rest.push(a);
-    }
-    const local = (painted[here] || []).map((_, i) => `${here}-${i}`);
-    for (const a of rest) { const art = [...local, ...FREE].find((x) => !used.has(x)) || FREE[a.id.length % FREE.length]; cast[a.id] = art; used.add(art); }
-  }
+  cast = {}; const used = new Set(); const all = [...new Map([...agents(), ...crewNow()].map((a) => [a.id, a])).values()];
+  for (const a of all) { const like = looks[a.id] || LOOKS[a.id]; if (like) { cast[a.id] = like; used.add(like); } }
+  for (const a of all) if (!cast[a.id]) { const from = hash(a.id) % WEAR.length; const look = [...WEAR.slice(from), ...WEAR].find((x) => !used.has(x)) || WEAR[from]; cast[a.id] = look; used.add(look); }
 }
 const face = (art, cls = '') => `<i class="face ${cls}" style="background-image:url(./art/${esc(art)}.webp)"></i>`;
-const faceOf = (a, cls) => face(cast[a.id] || 'x-office-front', cls);
+const faceOf = (a, cls) => face(cast[a.id] || LOOKS[a.id] || 'x-office-front', cls);
+/** A little drawing of a building with its real floors. */
+function tower(c) {
+  const f = c.floors?.length ? c.floors : [{ template: 'product_hq' }]; const n = f.length; const h = 13; const top = 22; const lit = c.own || c.open; const y = (i) => top + (n - 1 - i) * h;
+  return `<svg class="tower" viewBox="0 0 64 ${top + n * h + 3}" aria-hidden="true"><path d="M4 ${top}L14 6H50L60 ${top}Z" fill="#b0523c" stroke="#3a2a20" stroke-width="2"/>${f.map((x, i) => `<rect x="8" y="${y(i)}" width="48" height="${h}" fill="#f1e4c4" stroke="#3a2a20" stroke-width="1.5"/><rect x="8" y="${y(i)}" width="48" height="3" fill="${colourOf(x)}"/>${[14, 28, 42].map((u) => (i || u !== 28 ? `<rect x="${u}" y="${y(i) + 5}" width="8" height="6" fill="${lit ? '#ffd873' : '#7a8b91'}" stroke="#3a2a20"/>` : '<path d="M28 ' + (y(0) + h) + 'v-8h8v8z" fill="#754d37" stroke="#3a2a20"/>')).join('')}`).join('')}</svg>`;
+}
 
-const RESTING = ['idle', 'waiting', 'done'];
-const crowd = () => (place === HOME ? agents().filter((a) => RESTING.includes(statusOf(a))).slice(0, 8) : staff(place)); // people at work are in their building, people on a break walk around the village
-const paintingNow = () => (place === HOME ? 'cottage' : artOfPlace(snap.companies[place]));
-function village() { // what stands outdoors: the open buildings, the cottage where a new project starts, and who is out for a walk
-  const used = new Set([mine]); const people = crowd().map((a) => { used.add(cast[a.id]); return { id: a.id, look: cast[a.id] }; });
-  for (const look of ['green-2', 'station-2', 'bakery-0', 'tower-2', 'office-1', 'green-3', 'station-4', 'bakery-3']) if (people.length < 6 && !used.has(look)) people.push({ id: `villager:${look.replace(/-(?=\d+$)/, ':')}`, look, free: true });
-  return { houses: [...companies().map((c) => ({ id: c.id, plot: c.plotIndex, art: artOfPlace(c) })), { id: START, plot: 'home', art: 'cottage' }], people, look: mine };
+const crowd = () => (place === HOME ? [] : staff(place));
+/** What stands on the square: one building for every company, and the cottage where a new one begins. Only people who really work here are shown, inside. */
+function square() {
+  const all = town(); const six = all.slice(0, 6); const mineAt = all.findIndex((c) => c.own); if (mineAt > 5) six[5] = all[mineAt];
+  return { kind: 'square', key: 'square', houses: [...six.map((c, i) => ({ id: c.id, plot: i, art: 'company', look: hash(c.id), floors: (c.floors?.length ? c.floors : [{}]).slice(0, MAX_FLOORS).map((f) => ({ colour: colourOf(f), lit: !!(c.own || c.open) })) })), { id: START, plot: 'home', art: 'cottage' }] };
+}
+function office(id) {
+  const c = floorsNow().find((x) => x.id === id); const team = new Set(staff(id).map((a) => a.id)); const far = new Set(); for (const l of linksNow()) if (team.has(l.a) !== team.has(l.b)) far.add(team.has(l.a) ? l.b : l.a);
+  return { kind: 'floor', key: `${at || 'own'}:${id}`, floor: c.plotIndex, department: c.template, colour: colourOf(c), people: team.size, sockets: [...far].filter((x) => crewNow().some((a) => a.id === x)).slice(0, 8) };
 }
 let visit = 0;
 async function enter(id, quick) {
-  if (id === START) { show('project'); return; } if (id !== HOME && !snap.companies[id]) id = HOME;
-  const moved = id !== place; const before = place; place = id; dress();
-  const key = JSON.stringify([id, mine, crowd().map((a) => [a.id, cast[a.id]]), id === HOME && companies().map((c) => [c.id, c.plotIndex])]);
-  paintPlaces();
-  if (key === shown) return;
-  shown = key; const turn = ++visit; const canvas = $('scene');
-  canvas.setAttribute('aria-label', place === HOME ? w.square : companyName(snap.companies[place]));
-  if (!scene) { canvas.style.backgroundImage = `url(./art/${paintingNow()}.webp)`; paintTags(); return; }
+  if (id !== HOME && !floorsNow().some((c) => c.id === id)) id = isOwn() || !here() ? HOME : floorsNow()[0]?.id || HOME;
+  const from = !shown ? null : place === HOME || (id !== HOME && at !== wasAt) ? { kind: 'out' } : id === HOME ? at || snap.id || 'here' : { kind: 'lift' }; const moved = id !== place || at !== wasAt; place = id; wasAt = at; dress();
+  const plan = id === HOME ? square() : office(id); const people = crowd().map((a) => ({ id: a.id, look: cast[a.id] })); const key = JSON.stringify([plan, people, mine]);
+  paintPlaces(); if (key === shown) return;
+  shown = key; const turn = ++visit; const canvas = $('scene'); canvas.setAttribute('aria-label', id === HOME ? w.square : companyName(floorsNow().find((c) => c.id === id)));
+  if (!scene) { paintTags(); return; }
   if (moved && !quick) { canvas.classList.add('shut'); await new Promise((r) => { setTimeout(r, 330); }); if (turn !== visit) return; }
-  if (id === HOME) await scene.out(village(), before); else { const team = crowd().map((a) => ({ id: a.id })); await scene.open(paintingNow(), team, cast, team.length < 4, mine); }
-  if (turn !== visit) return;
-  moods(); paintTags(); paintTurn(); paintDock(); canvas.classList.remove('shut');
+  await scene.open(plan, people, mine, moved ? from : null); if (turn !== visit) return;
+  moods(); paintTop(); paintTags(); paintTurn(); paintDock(); canvas.classList.remove('shut');
 }
-const moods = () => { scene?.working(companies().filter((c) => staff(c.id).some((a) => statusOf(a) === 'working')).map((c) => c.id)); scene?.act(Object.fromEntries(agents().map((a) => [a.id, { status: statusOf(a), k: a.act?.k, name: nameOf(a), doing: busyWith(a), title: a.screenTitle || a.activeFile, lines: a.screenLines || [], dir: w.dir }]))); };
+let wasAt = null;
+const moods = () => { scene?.working(town().filter((c) => c.own ? agents().some((a) => statusOf(a) === 'working') : c.open && c.state === 'working').map((c) => c.id)); scene?.act(Object.fromEntries(crewNow().map((a) => [a.id, { status: statusOf(a), asleep: a.asleep, k: a.act?.k, name: nameOf(a), doing: busyWith(a), title: a.screenTitle || a.activeFile, lines: a.screenLines || [], dir: w.dir }])), linksNow()); };
 
 function paintTurn() {
   const el = $('turn'); el.hidden = !scene; if (el.hidden) return;
@@ -119,15 +125,16 @@ function paintTags() {
   const list = scene ? crowd().filter((a) => scene.ids().includes(a.id)) : [];
   $('tags').innerHTML = list.map((a) => {
     const say = bubbles.get(a.id);
-    return `<button class="tag ${a.id === chosen ? 'on' : ''}" data-tag="${esc(a.id)}" data-act="who" data-id="${esc(a.id)}">${say ? `<q>${esc(say)}</q>` : ''}<b><i class="dot ${statusOf(a)}"></i>${esc(nameOf(a))}${doingOf(a) && place !== HOME ? `<small>${esc(doingOf(a))}</small>` : ''}</b></button>`;
-  }).join('') + (ring?.startsWith('villager') ? `<span class="tag" data-tag="${esc(ring)}"><b>${esc(w.villager)}</b></span>` : '');
-  if (scene) $('tags').insertAdjacentHTML('beforeend', scene.signs().map((s) => { const [text, more, cls] = signText(s); return `<button class="tag door ${cls || ''}" data-sign="${esc(s.id)}" data-act="walk-to" data-id="${esc(s.id)}"><b>${esc(text)}${more ? `<small>${esc(more)}</small>` : ''}</b></button>`; }).join(''));
+    return `<button class="tag ${a.id === chosen ? 'on' : ''}" data-tag="${esc(a.id)}" data-act="who" data-id="${esc(a.id)}">${say ? `<q>${esc(say)}</q>` : ''}<b><i class="dot ${statusOf(a)}"></i>${esc(nameOf(a))}<small>${esc(a.asleep ? modelName(a) : doingOf(a) || modelName(a))}</small></b></button>`;
+  }).join('') + '';
+  if (scene) $('tags').insertAdjacentHTML('beforeend', scene.signs().map((s) => { const [text, more, cls] = signText(s); return `<button class="tag door ${cls || ''}" data-sign="${esc(s.id)}" ${s.kind === 'wire' ? 'disabled' : ''} data-act="walk-to" data-id="${esc(s.id)}"><b>${esc(text)}${more ? `<small>${esc(more)}</small>` : ''}</b></button>`; }).join(''));
   tagNodes = [...$('tags').children]; placeTags();
 }
 
-function signText(s) { // the words on a sign over a door
-  if (s.kind === 'out') return [w.walk.out]; if (s.kind === 'board') return [w.walk.board]; if (s.kind === 'plot') return [w.walk.plot]; if (s.id === START) return [w.walk.start];
-  const team = staff(s.id); const ask = team.filter((a) => statusOf(a) === 'blocked').length; const busy = team.filter((a) => statusOf(a) === 'working').length; return [companyName(snap.companies[s.id]), ask ? w.walk.needs(ask) : busy ? w.walk.busy(busy) : '', ask ? 'ask' : ''];
+function signText(s) { // the words on a sign over a door, a lift or a cable plug
+  if (s.kind === 'wire') { const a = crewNow().find((x) => x.id === s.who); const f = floorsNow().find((c) => c.id === a?.companyId); return [nameOf(a), f ? w.co.floorN(f.plotIndex) : '', 'wire']; }
+  if (s.kind === 'out') return [w.walk.out]; if (s.kind === 'lift') return [w.co.lift]; if (s.kind === 'board') return [w.co.all]; if (s.kind === 'plot') return [w.co.free]; if (s.id === START) return [w.co.make];
+  const c = town().find((x) => x.id === s.id); if (!c) return ['']; const ask = c.state === 'ask'; return [c.name || w.noPlan, ask ? w.co.state.ask : `${w.co.state[c.state] || ''}${c.steps?.all ? ` · ${c.steps.done}/${c.steps.all}` : ''}`, ask ? 'ask' : c.open || c.own ? '' : 'shut'];
 }
 function placeTags() {
   const signs = []; const doors = Object.fromEntries(scene.signs().map((s) => [s.id, s]));
@@ -149,20 +156,19 @@ function speak(id, text) {
 }
 // ---------- walking ----------
 let prompt = null;
-const DO = { who: (id) => (id.startsWith('villager') ? ACTS.villager(lookIn(id)) : meet(id)), door: (id) => goIn(id), out: () => goOut(), board: () => show('plan'), plot: () => show('build') };
-const lookIn = (id) => id.split(':').slice(1).join('-');
-const goIn = (id) => { if (open !== null) show(null); enter(id); };
+const DO = { who: (id) => meet(id), door: (id) => goIn(id), out: () => goOut(), lift: () => show('build'), board: () => show('village'), plot: () => ACTS['new-company']() };
+const goIn = (id) => { if (open !== null) show(null); if (id === START) { ACTS['new-company'](); return; } at = id; enter(floorsNow()[0]?.id || HOME); };
 const goOut = () => { if (open !== null) show(null); enter(HOME); };
 function offer() { // the button for what is right next to you
   const el = $('prompt'); const n = open === null && !document.querySelector('#scene.shut') ? scene.near() : null; const key = n && `${n.k}|${n.id}|${lang}`; if (key === prompt) return; prompt = key; el.hidden = !n; if (!n) return;
-  const who = snap.agents[n.id]; const text = n.k === 'who' ? w.walk.talk(who ? nameOf(who) : w.villager) : n.k === 'door' ? (n.id === START ? w.walk.start : w.walk.go(companyName(snap.companies[n.id]))) : { out: w.walk.out, board: w.walk.readBoard, plot: w.walk.plot }[n.k];
+  const who = crewNow().find((a) => a.id === n.id); const text = n.k === 'who' ? w.walk.talk(nameOf(who)) : n.k === 'door' ? (n.id === START ? w.co.make : w.walk.go(town().find((c) => c.id === n.id)?.name || '')) : { out: w.walk.out, lift: w.co.lift, board: w.co.all, plot: w.co.make }[n.k];
   el.innerHTML = `<kbd>E</kbd>${esc(text)}`; el.dataset.id = n.k;
 }
-const KEYS = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] }; const held = new Set(); // places on the keyboard, so it works in every language
-const push = () => { let x = 0; let y = 0; for (const k of held) if (KEYS[k]) { x += KEYS[k][0]; y += KEYS[k][1]; } scene?.steer(x, y, held.has('ShiftLeft') || held.has('ShiftRight')); };
+const KEYS = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], KeyD: [1, 0], ArrowLeft: [0, 0, -1], ArrowRight: [0, 0, 1] }; const held = new Set(); // places on the keyboard, so it works in every language
+const push = () => { let x = 0; let y = 0; let turn = 0; for (const k of held) if (KEYS[k]) { x += KEYS[k][0]; y += KEYS[k][1]; turn += KEYS[k][2] || 0; } scene?.steer(x, y, held.has('ShiftLeft') || held.has('ShiftRight'), turn); };
 const typing = (e) => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey;
 function watchStick() { // a stick for the thumb, on touch screens
-  const s = $('stick'); const knob = s.firstElementChild; let id = null; const set = (x, y) => { knob.style.transform = `translate(${x * 34}px, ${-y * 34}px)`; scene.steer(x, y, Math.hypot(x, y) > 0.96); };
+  const s = $('stick'); const knob = s.firstElementChild; let id = null; const set = (x, y) => { knob.style.transform = `translate(${x * 34}px, ${-y * 34}px)`; scene.steer(x * 0.35, y, y > 0.96, x * 0.75); };
   s.addEventListener('pointerdown', (e) => { id = e.pointerId; s.setPointerCapture(id); s.dispatchEvent(new PointerEvent('pointermove', e)); }); s.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const b = s.getBoundingClientRect(); let x = (e.clientX - b.left - b.width / 2) / 42; let y = -(e.clientY - b.top - b.height / 2) / 42; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } set(x, y); });
   for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, () => { id = null; set(0, 0); });
 }
@@ -172,7 +178,8 @@ function toast(text) { const t = $('toast'); t.textContent = text; t.classList.a
 // ---------- frame around the scene ----------
 const steps = () => snap.plan?.stories || [];
 function stateNow() { // one word about how things are, and a longer line when the person has to do something
-  if (snap.mode !== 'live') return ['demo', link.closed ? w.tell.closed : ''];
+  if (!isOwn() && place !== HOME && here()) return [here().live ? 'online' : 'seen', '']; if (snap.mode === 'online') return ['online', ''];
+  if (snap.mode !== 'live') return ['demo', link.closed ? w.tell.closed : '']; if (snap.lobby) return [lost ? 'closed' : 'ready', ''];
   if (lost || !snap.connected) return ['closed', snap.phase === 'empty' && !lost ? w.tell.opening : w.tell.closed];
   if (snap.trouble?.k === 'plan') return ['plan', w.tell.plan(snap.planUsage?.fiveReset ? clockOf(snap.planUsage.fiveReset * 1000) : '')];
   if (snap.trouble) return ['resting', `${w.tell.error} ${snap.trouble.text || ''}`];
@@ -183,10 +190,10 @@ function stateNow() { // one word about how things are, and a longer line when t
 }
 const clockOf = (ts) => new Date(ts).toLocaleTimeString(w.locale, { hour: 'numeric', minute: '2-digit' });
 function paintTop() {
-  const all = steps(); const n = all.filter((s) => s.status === 'done').length; const demo = snap.mode !== 'live'; const [state, line] = stateNow();
-  $('top').innerHTML = `<div class="sign"><h1 dir="auto">${esc(snap.project?.name)}</h1>
-      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${all.length}" aria-valuenow="${n}"><i style="width:${all.length ? (n / all.length) * 100 : 0}%"></i></div>
-      <p>${esc(all.length ? w.done(n, all.length) : w.noPlan)} <span class="chip ${state}" title="${esc(demo ? w.demoHint : '')}">${w.state[state]}</span></p></div>
+  const sum = place === HOME && snap.lobby ? null : (isOwn() ? own() : here())?.steps; const n = sum?.done || 0; const all = sum?.all || 0; const demo = snap.mode === 'demo'; const [state, line] = stateNow();
+  $('top').innerHTML = `<div class="sign"><h1 dir="auto">${esc(sum ? here().name || w.noPlan : w.co.all)}</h1>
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${all}" aria-valuenow="${n}"><i style="width:${all ? (n / all) * 100 : 0}%"></i></div>
+      <p>${esc(sum ? (all ? w.done(n, all) : w.noPlan) : w.co.count(town().length))} <span class="chip ${state}" title="${esc(demo ? w.demoHint : '')}">${w.state[state]}</span></p></div>
     <div class="tools">${demo ? `<button class="tool play" data-act="play">${icon(snap.playing ? 'pause' : 'play')}<span>${snap.playing ? w.pause : w.run}</span></button>` : ''}
       <button class="tool" data-act="light" title="${w.light}">${icon({ day: 'sun', golden: 'dusk', night: 'moon' }[snap.lighting] || 'sun')}<span>${w[snap.lighting] || w.day}</span></button>
       <button class="tool square" data-act="sound" aria-label="${w.sound}: ${soundOn ? w.on : w.off}" aria-pressed="${soundOn}">${icon(soundOn ? 'sound' : 'mute')}</button>
@@ -216,43 +223,71 @@ const PIX = { // little pixel icons, 9 by 9
 };
 const icon = (n) => `<svg viewBox="0 0 9 9" aria-hidden="true"><path d="${PIX[n][0]}"/></svg>`;
 
-function paintPlaces() {
-  $('places').innerHTML = [{ id: HOME }, ...companies()].map((c) => {
-    const art = c.id === HOME ? 'i-village' : artOfPlace(c); const label = c.id === HOME ? w.square : companyName(c);
-    return `<button data-act="enter" data-id="${esc(c.id)}" class="${place === c.id ? 'on' : ''}" ${place === c.id ? 'aria-current="page"' : ''}><img src="./art/${art}.webp" alt=""><span>${esc(label)}</span>${c.id === HOME ? '' : `<em>${staff(c.id).length}</em>`}</button>`;
-  }).join('');
+function paintPlaces() { // the square, then the floors of the company you are in, the top floor first
+  const list = here() ? [...floorsNow()].reverse() : [];
+  $('places').innerHTML = `<button data-act="enter" data-id="${HOME}" class="${place === HOME ? 'on' : ''}" ${place === HOME ? 'aria-current="page"' : ''}><img src="./art/i-village.webp" alt=""><span>${esc(w.square)}</span></button>${list.map((c) => { const ask = isOwn() && staff(c.id).some((a) => statusOf(a) === 'blocked'); return `<button data-act="enter" data-id="${esc(c.id)}" class="${place === c.id ? 'on' : ''} ${ask ? 'ask' : ''}" ${place === c.id ? 'aria-current="page"' : ''}>${tile(c, c.plotIndex + 1)}<span>${esc(companyName(c))}</span><em>${staff(c.id).length}</em></button>`; }).join('')}`;
 }
 function paintDock() {
-  $('dock').innerHTML = DOCK.filter((id) => id !== 'connect' || snap.mode !== 'live').map((id) => `<button data-act="dock" data-id="${id}" class="${(id === 'village' ? !open && place === HOME : open === id) ? 'on' : ''}"><img src="./art/i-${id}.webp" alt=""><span>${w.dock[id]}</span></button>`).join('');
+  $('dock').innerHTML = DOCK.filter((id) => (id !== 'connect' || snap.mode !== 'live') && (!snap.lobby || ['village', 'connect'].includes(id))).map((id) => `<button data-act="dock" data-id="${id}" class="${open === id ? 'on' : ''}"><img src="./art/i-${id}.webp" alt=""><span>${w.dock[id]}</span></button>`).join('');
 }
 
 // ---------- panels ----------
-const tierPick = (value, attrs) => `<select ${attrs} aria-label="${w.power}">${Object.keys(TIERS).map((t) => `<option value="${t}" ${tierOf(value) === t ? 'selected' : ''}>${w.tier[t]}</option>`).join('')}</select>`;
+const tierPick = (value, attrs) => `<select ${attrs} aria-label="${w.power}">${Object.keys(TIERS).map((t) => `<option value="${t}" ${tierOf(value) === t ? 'selected' : ''}>${w.model[t]}</option>`).join('')}</select>`;
 const picture = (art, extra = '') => `<span class="pic" style="background-image:url(./art/${art}.webp)">${extra}</span>`;
-const QUESTIONS = [...GRILL_QUESTIONS.filter((q) => q.id !== 'leadership').map((q) => ({ id: q.id, type: q.type, options: (q.options || []).map((o) => o.id) })), { id: 'team', type: 'single', options: ['auto', 'small', 'full_team'] }];
+const modelName = (a) => a.id === 'pm' ? w.leadModel : w.model[tierOf(a.llmModel)];
+const PAGES = ['type', 'structure', 'crew', 'idea']; const GRILLS = ['none', 'quick', 'normal', 'deep'];
 const TYPE_ART = { software: 'office', design: 'bakery', game: 'green', video: 'station', full_launch: 'cottage' };
-const USUAL = { software: ['web_app', 'backend_api'], game: ['playable_game', '3d_art_levels'], video: ['promo_video', 'audio_post'], design: ['ui_design_system'], full_launch: ['web_app', 'ui_design_system', 'playable_game', 'promo_video'] };
 // The first limit: a quarter of the 5 hours. Without the plan bar, a number of tokens does that job.
 const firstLimit = () => (snap.limit.tokens || snap.limit.five ? { ...snap.limit } : { tokens: snap.planUsage ? 0 : 1000000, five: 25 });
-const freshDraft = () => ({ at: 0, team: null, compare: false, limit: firstLimit(), ask: { ...snap.ask }, answers: { goal: '', projectType: 'software', deliverables: null, scope: 'mvp', budget: 'balanced', team: 'auto' }, plan: null });
-const answersNow = () => ({ leadership: 'shared_hq', ...draft.answers, team: draft.answers.team === 'full_team' ? 'full' : draft.answers.team, deliverables: draft.answers.deliverables || USUAL[draft.answers.projectType] });
+const freshDraft = () => ({ at: 0, team: null, compare: false, limit: firstLimit(), ask: { ...snap.ask }, atOnce: 1, answers: { goal: '', projectType: 'software', structure: null, saving: 'balanced', grill: 'normal' }, people: null, plan: null });
+const answersNow = () => ({ ...draft.answers, structure: draft.team ? 'own' : draft.answers.structure || suggested(draft.answers.projectType) });
+/** The people for the picked structure, each with the AI that fits their work. */
+function seatPeople() {
+  const a = answersNow(); const team = draft.team && allTeams().find((x) => x.id === draft.team); const known = new Set(CREW.map((p) => p.id)); if (team) { a.projectType = draft.answers.projectType = team.answers?.projectType || a.projectType; }
+  draft.people = team ? team.people.filter((m) => m.id !== 'pm' && m.id !== 'solo').slice(0, MAX_AGENTS).map((m) => (known.has(m.id) ? { ...person(m.id, a.saving), ...(m.name ? { name: m.name } : {}), ...(m.llmModel ? { llmModel: m.llmModel } : {}), look: m.look } : { ...m, department: 'custom', companyId: 'custom', enabled: true })) : peopleFor(a.projectType, a.structure).map((id) => person(id, a.saving));
+}
+const drawing = (k) => { const p = { solo: [[0, 1]], pair: [[0, 1], [1, 2]], line: [[0, 1], [1, 2], [2, 3]], floors: [[0, 1], [0, 2], [0, 3], [1, 4], [2, 5], [3, 5]] }[k]; const at2 = k === 'floors' ? [[30, 8], [10, 24], [30, 24], [50, 24], [18, 42], [42, 42]] : [[6, 25], [22, 25], [38, 25], [54, 25]].slice(0, p.length + 1).map(([x, y]) => [x + (3 - p.length) * 8, y]); return `<svg class="shape" viewBox="0 0 61 50" aria-hidden="true">${p.map(([a, b]) => `<path d="M${at2[a]}L${at2[b]}" stroke="${a ? CABLE.pass : CABLE.lead}" stroke-width="3"/>`).join('')}${at2.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="5" fill="${i ? '#f6f0df' : '#e9b44c'}" stroke="#3a2a20" stroke-width="2"/>`).join('')}</svg>`; };
 
 const PANELS = {
   project() {
-    draft ||= freshDraft(); if (draft.wait) return writing();
-    if (draft.plan) return review();
-    const q = QUESTIONS[draft.at]; const a = answersNow(); const [title, hint] = w.q[q.id];
-    let body;
-    if (q.type === 'text') body = `<textarea name="goal" rows="3" maxlength="240" placeholder="${esc(w.placeholder)}">${esc(a.goal)}</textarea><div class="ideas">${w.ideas.map((t) => `<button data-act="idea">${esc(t)}</button>`).join('')}</div>
-      <h3 class="group">${w.readyTitle}</h3><p class="tip">${w.readyHint}</p><div class="options teams">${allTeams().map((x) => `<button data-act="ready-team" data-id="${esc(x.id)}" aria-pressed="${draft.team === x.id}"><span class="stack">${x.people.slice(0, 5).map((m) => face(lookOf(m))).join('')}</span><b>${esc(x.name)}</b><small>${w.peopleN(x.people.length)}</small></button>`).join('')}</div>`;
-    else {
-      body = `<div class="options ${q.id === 'projectType' ? 'big' : ''}">${q.options.map((o) => {
-        const on = q.type === 'multi' ? a.deliverables.includes(o) : a[q.id] === o; const [t, h] = w.o[o] || [o, ''];
-        return `<button data-act="answer" data-id="${o}" aria-pressed="${on}">${q.id === 'projectType' ? picture(TYPE_ART[o]) : ''}<b>${esc(t)}</b>${h ? `<small>${esc(h)}</small>` : ''}</button>`;
-      }).join('')}</div>`;
+    if (snap.lobby) return PANELS.newco();
+    if (!draft && ['ready', 'running'].includes(snap.phase) && !replace) return { title: w.co.oneTitle, hint: w.co.oneHint(snap.project.name), body: `<div class="options"><button data-act="new-company"><b>${w.co.oneNew[0]}</b><small>${w.co.oneNew[1]}</small></button><button data-act="replace"><b>${w.co.oneHere[0]}</b><small>${w.co.oneHere[1]}</small></button></div>` };
+    draft ||= freshDraft(); if (draft.wait) return writing(); if (draft.plan) return review();
+    const page = PAGES[draft.at]; const a = answersNow(); const [title, hint] = w.q[page]; let body;
+    if (page === 'type') body = `<div class="options big">${TYPES.map((o) => `<button data-act="answer" data-id="${o}" aria-pressed="${a.projectType === o}">${picture(TYPE_ART[o])}<b>${esc(w.o[o][0])}</b><small>${esc(w.o[o][1])}</small></button>`).join('')}</div>`;
+    if (page === 'structure') body = `<div class="options shapes">${Object.keys(STRUCTURES).map((o) => `<button data-act="answer" data-id="${o}" aria-pressed="${!draft.team && a.structure === o}">${drawing(o)}<b>${esc(w.shape[o][0])}${suggested(a.projectType) === o ? ` <em class="state">${w.fits}</em>` : ''}</b><small>${esc(w.shape[o][1])}</small></button>`).join('')}</div>
+      <h3 class="group">${w.readyTitle}</h3><div class="options teams">${allTeams().map((x) => `<button data-act="ready-team" data-id="${esc(x.id)}" aria-pressed="${draft.team === x.id}"><span class="stack">${x.people.slice(0, 5).map((m) => face(lookOf(m))).join('')}</span><b>${esc(x.name)}</b><small>${w.peopleN(x.people.length)}</small></button>`).join('')}</div>`;
+    if (page === 'crew') {
+      if (!draft.people) seatPeople(); const free = CREW.filter((p) => p.id !== 'pm' && !draft.people.some((x) => x.id === p.id));
+      body = `<div class="pills" role="group" aria-label="${w.savingTitle}">${['lean', 'balanced', 'full'].map((k) => `<button data-act="saving" data-id="${k}" aria-pressed="${a.saving === k}"><b>${w.o[k][0]}</b><small>${w.o[k][1]}</small></button>`).join('')}</div>
+      <div class="seat">${face(LOOKS.pm)}<span><b>${esc(nameOf({ name: 'Elena' }))}</b><small>${w.leads}</small></span></div>
+      ${draft.people.map((p, i) => `<div class="seat">${face(lookOf(p))}<span><b>${esc(nameOf(p))}</b><small>${esc(jobOf(p))} · ${esc(pair(BUILDINGS[p.department], 0) || '')}</small></span>${tierPick(p.llmModel, `name="crew-tier" data-id="${i}"`)}<button class="x" data-act="crew-cut" data-id="${i}" ${draft.people.length < 2 ? 'disabled' : ''} aria-label="${w.remove}">${icon('shut')}</button></div>`).join('')}
+      ${draft.people.length < MAX_AGENTS && free.length ? `<label>${w.addPerson}<select name="crew-add"><option value="">…</option>${free.map((p) => `<option value="${p.id}">${esc(nameOf(p))}: ${esc(jobOf(p))}</option>`).join('')}</select></label>` : ''}
+      <label>${w.atOnce[0]}<select name="at-once">${[1, 2, 3].map((n) => `<option value="${n}" ${draft.atOnce === n ? 'selected' : ''}>${w.atOnceN(n)}</option>`).join('')}</select></label><p class="tip">${w.atOnce[1]}</p>${modelRules()}`;
     }
-    return { title, hint, body: `<div class="dots" aria-label="${w.ask} ${draft.at + 1} ${w.of} ${QUESTIONS.length}">${QUESTIONS.map((_, i) => `<i class="${i <= draft.at ? 'on' : ''}"></i>`).join('')}</div>${body}`,
-      foot: `${draft.at ? `<button class="btn plain" data-act="q-back">${w.back}</button><button class="btn plain push" data-act="q-skip">${w.choose}</button>` : '<span class="push"></span>'}<button class="btn go" data-act="q-next">${draft.team ? w.seePlan : w.next}</button>` };
+    if (page === 'idea') body = `<textarea name="goal" rows="3" maxlength="1200" placeholder="${esc(w.placeholder)}">${esc(a.goal)}</textarea><div class="ideas">${w.ideas.map((t) => `<button data-act="idea">${esc(t)}</button>`).join('')}</div>
+      <h3 class="group">${w.grillTitle}</h3><p class="tip">${w.grillHint}</p><div class="pills four">${GRILLS.map((k) => `<button data-act="grill" data-id="${k}" aria-pressed="${a.grill === k}"><b>${w.grill[k][0]}</b><small>${w.grill[k][1]}</small></button>`).join('')}</div>`;
+    return { title, hint, body: `<div class="dots" aria-label="${w.ask} ${draft.at + 1} ${w.of} ${PAGES.length}">${PAGES.map((_, i) => `<i class="${i <= draft.at ? 'on' : ''}"></i>`).join('')}</div>${body}`,
+      foot: `${draft.at ? `<button class="btn plain" data-act="q-back">${w.back}</button>` : ''}<span class="push"></span><button class="btn go" data-act="q-next">${page === 'idea' ? w.seePlan : w.next}</button>` };
+  },
+  // every company of this person, each in its own building
+  village() {
+    const go = (c) => (c.own ? `<button class="btn small go" data-act="go-in" data-id="${esc(c.id)}">${w.enter}</button>` : `${c.open && !snap.lobbyOnline ? `<button class="btn small go" data-act="visit" data-id="${esc(c.id)}">${w.co.visit}</button>` : ''}<button class="btn small ${c.open ? 'plain' : ''}" data-act="go-in" data-id="${esc(c.id)}">${w.co.look}</button>${!c.open && c.go && !c.missing ? `<a class="btn small go" href="${esc(c.go.desktop)}">${w.co.desktop}</a><a class="btn small plain" href="${esc(c.go.terminal)}">${w.co.terminal}</a>` : ''}${!c.open && snap.mode === 'live' ? `<button class="btn small plain" data-act="forget" data-id="${esc(c.id)}">${sure === `forget:${c.id}` ? w.sure : w.co.forget}</button>` : ''}`);
+    return { title: w.co.all, hint: w.co.allHint, body: `<div class="houses">${town().map((c) => `<article class="house co ${c.own || c.open ? '' : 'shut'}">${tower(c)}<div><b dir="auto">${esc(c.name || w.noPlan)}</b><small><em class="state ${c.state === 'ask' ? 'blocked' : c.state === 'closed' ? 'backlog' : ''}">${w.co.state[c.state] || ''}</em> ${w.peopleN(c.people?.length || 0)} · ${w.co.floors(c.floors?.length || 1)}${c.steps?.all ? ` · ${w.done(c.steps.done, c.steps.all)}` : ''}</small>${c.root ? `<small class="path" dir="ltr">${esc(c.root)}</small>` : ''}${c.missing ? `<small>${w.co.missing}</small>` : ''}<p>${go(c)}</p></div></article>`).join('') || `<p class="none">${w.co.none}</p>`}</div>`, foot: `<span class="push"></span><button class="btn go" data-act="new-company">${w.co.make}</button>` };
+  },
+  newco() {
+    if (made) return { title: w.co.madeTitle(made.name), hint: w.co.madeHint, body: `<p class="path" dir="ltr">${esc(made.root)}</p><p class="acts"><a class="btn go" href="${esc(made.go.desktop)}">${w.co.desktop}</a><a class="btn" href="${esc(made.go.terminal)}">${w.co.terminal}</a></p><ol class="steps">${w.co.madeSteps.map((t) => `<li><p>${t}</p></li>`).join('')}</ol>`, foot: `<span class="push"></span><button class="btn" data-act="close">${w.okay}</button>` };
+    if (snap.mode !== 'live') return { title: w.co.make, hint: w.co.makeHint, body: `<ol class="steps">${w.co.anywhere.map((t) => `<li><p>${t}</p></li>`).join('')}</ol><p class="acts"><a class="btn go" href="claude://code/new?q=${encodeURIComponent('/company:company')}">${w.co.desktop}</a></p><p class="tip">${w.co.needs}</p>`, foot: snap.mode === 'demo' ? `<span class="push"></span><button class="btn" data-act="dock" data-id="project">${w.co.tryIt}</button>` : '' };
+    return { title: w.co.make, hint: w.co.makeHint, body: `<label>${w.projectName}<input name="co-name" maxlength="60" value="${esc(coName.name)}" placeholder="${esc(w.co.nameEx)}"></label><label>${w.co.where}<input name="co-where" dir="ltr" value="${esc(coName.where)}" placeholder="${/win/i.test(navigator.platform) ? 'D:\\Projects' : '/Users/me/Projects'}"></label><p class="tip">${w.co.whereHint}</p>`, foot: `<span class="push"></span><button class="btn go" data-act="make-company">${w.co.makeNow}</button>` };
+  },
+  // the same cables as in the rooms, flat, for the whole company at once
+  map() {
+    const crew = crewNow(); const links = linksNow(); const rows = [...floorsNow()].reverse().map((f) => [f, staff(f.id)]).filter(([, l]) => l.length); const W = 760; const H = 118; const at2 = {};
+    rows.forEach(([, l], r) => l.forEach((a, i) => { const x = 150 + ((i + 0.5) * (W - 160)) / l.length; at2[a.id] = [lang === 'ar' ? W - x : x, r * H + 50]; })); const by = (id) => crew.find((a) => a.id === id);
+    const wire = (l, i) => { const [x0, y0] = at2[l.a] || []; const [x1, y1] = at2[l.b] || []; if (x0 == null || x1 == null) return ''; const off = { lead: 0, pass: 9, talk: -9 }[l.k]; const same = Math.abs(y0 - y1) < 5; const d = same ? `M${x0 + off} ${y0}Q${(x0 + x1) / 2} ${y0 - 46 - Math.abs(x0 - x1) * 0.12 + off} ${x1 + off} ${y1}` : `M${x0 + off} ${y0}C${x0 + off} ${(y0 + y1) / 2} ${x1 + off} ${(y0 + y1) / 2} ${x1 + off} ${y1}`; return `<path id="w${i}" d="${d}" class="wire ${l.on ? 'on' : ''}" stroke="${CABLE[l.k]}"/>`; };
+    const word = { lead: w.map.lead, pass: w.map.pass, talk: w.map.talk };
+    return { title: w.map.title, hint: w.map.hint, wide: true, body: `<p class="legend">${Object.keys(CABLE).map((k) => `<span><i style="background:${CABLE[k]}"></i>${w.map.kind[k]}</span>`).join('')}</p>${crew.length ? `<svg class="wires" viewBox="0 0 ${W} ${rows.length * H}" role="img" aria-label="${w.map.title}">${rows.map(([f], r) => `<rect x="2" y="${r * H + 2}" width="${W - 4}" height="${H - 6}" rx="8" fill="${colourOf(f)}" opacity=".16"/><rect x="${lang === 'ar' ? W - 11 : 2}" y="${r * H + 2}" width="9" height="${H - 6}" rx="4" fill="${colourOf(f)}"/><text x="${lang === 'ar' ? W - 22 : 22}" y="${r * H + 26}" class="fl">${esc(w.co.floorN(f.plotIndex))}</text><text x="${lang === 'ar' ? W - 22 : 22}" y="${r * H + 47}">${esc(companyName(f))}</text>`).join('')}${links.map(wire).join('')}${rows.flatMap(([, l]) => l).map((a) => { const [x, y] = at2[a.id]; return `<g class="node" data-act="who" data-id="${esc(a.id)}" role="button" tabindex="0" aria-label="${esc(nameOf(a))}"><rect x="${x - 21}" y="${y - 21}" width="42" height="42" rx="7" fill="#e4d3ab" stroke="${statusOf(a) === 'working' ? '#596946' : '#3a2a20'}" stroke-width="3"/><image href="./art/${esc(cast[a.id])}.webp" x="${x - 19}" y="${y - 19}" width="38" height="38" preserveAspectRatio="xMidYMin slice"/><text x="${x}" y="${y + 37}" text-anchor="middle">${esc(nameOf(a))}</text><text x="${x}" y="${y + 53}" text-anchor="middle" class="md">${esc(modelName(a))}</text></g>`; }).join('')}</svg>` : ''}
+      <ul class="plain cords">${links.filter((l) => l.k !== 'lead' || l.on).map((l) => `<li><span class="lamp ${l.on ? 'on' : ''}" style="--c:${CABLE[l.k]}"></span>${esc(word[l.k](nameOf(by(l.a)), nameOf(by(l.b))))}</li>`).join('')}</ul>${links.length ? '' : `<p class="none">${w.map.none}</p>`}` };
   },
   plan() {
     return { title: w.planTitle, hint: w.done(steps().filter((s) => s.status === 'done').length, steps().length), wide: true, body: `${snap.undone ? `<p class="note">${w.undone} <button class="btn small" data-act="redo" ${snap.quiet ? '' : 'disabled'}>${w.redo}</button></p>` : ''}${snap.savesOff ? `<p class="tip">${w.noUndo}</p>` : snap.points?.length ? `<p class="tip">${w.undoTip}</p>` : ''}<div class="board">${COLS.map((c) => {
@@ -265,7 +300,7 @@ const PANELS = {
   },
   team() {
     picked = new Set([...picked].filter((id) => snap.agents[id]));
-    return { title: w.teamTitle, hint: w.teamHint(agents().length, snap.maxWorkers || 20), body: companies().map((c) => `<h3 class="group"><img src="./art/${artOfPlace(c)}.webp" alt="">${esc(companyName(c))}</h3>${staff(c.id).map((a) => `<div class="row"><input type="checkbox" data-act="pick" data-id="${esc(a.id)}" aria-label="${w.select} ${esc(nameOf(a))}" ${picked.has(a.id) ? 'checked' : ''}><button class="person" data-act="who" data-id="${esc(a.id)}">${faceOf(a)}<span><b>${esc(nameOf(a))}</b><small>${esc(jobOf(a))}</small></span><em class="state ${statusOf(a)}">${w.status[statusOf(a)]}</em></button></div>`).join('') || `<p class="none">${w.empty}</p>`}`).join(''),
+    return { title: w.teamTitle, hint: w.teamHint(agents().length, snap.maxWorkers || 20), body: companies().map((c) => `<h3 class="group">${tile(c, c.plotIndex + 1)}${esc(companyName(c))}</h3>${agents().filter((a) => a.companyId === c.id).map((a) => `<div class="row"><input type="checkbox" data-act="pick" data-id="${esc(a.id)}" aria-label="${w.select} ${esc(nameOf(a))}" ${picked.has(a.id) ? 'checked' : ''}><button class="person" data-act="who" data-id="${esc(a.id)}">${faceOf(a)}<span><b>${esc(nameOf(a))}</b><small>${esc(jobOf(a))}</small></span><em class="state ${statusOf(a)}">${w.status[statusOf(a)]}</em></button></div>`).join('') || `<p class="none">${w.empty}</p>`}`).join(''),
       foot: `${picked.size ? `<button class="btn bad" data-act="fire-many">${sure === 'many' ? w.sure : w.letGoMany(picked.size)}</button>` : ''}<button class="btn plain" data-act="save-team">${w.saveTeam}</button><span class="push"></span><button class="btn go" data-act="dock" data-id="hire">${w.hireTitle}</button>` };
   },
   you() { return { title: w.walk.you, hint: w.walk.youHint, body: `<div class="faces all">${WEAR.map((x) => `<button data-act="me" data-id="${x}" aria-pressed="${mine === x}" aria-label="${w.looks}">${face(x)}</button>`).join('')}</div><h3 class="group">${w.walk.how}</h3><ul class="keys">${w.walk.keys.map(([k, t]) => `<li><span dir="ltr">${k.split(' ').map((q) => `<kbd>${q}</kbd>`).join('')}</span>${t}</li>`).join('')}</ul><p class="tip">${w.walk.touch}</p>` }; },
@@ -280,12 +315,10 @@ const PANELS = {
       <label>${w.brief}<input name="hire-brief" maxlength="140" placeholder="${esc(w.briefEx)}" value="${esc(hire.brief || '')}"></label>`,
       foot: `<span class="push"></span><button class="btn go" data-act="hire-now">${w.hireNow}</button>` };
   },
-  build() {
-    const full = companies().length >= (snap.buildingSlots?.length || 6);
-    const openT = new Set(companies().map((c) => c.template));
-    const card = (art, name, text, extra, foot) => `<article class="house">${picture(art, extra)}<div><b>${esc(name)}</b><small>${esc(text)}</small>${foot}</div></article>`;
-    return { title: w.buildTitle, hint: w.openNow, body: `<div class="houses">${companies().map((c) => card(artOfPlace(c), companyName(c), purposeOf(c), `<em>${w.peopleN(staff(c.id).length)}</em>`, `<p><button class="btn small go" data-act="enter" data-id="${esc(c.id)}">${w.enter}</button>${c.id === 'main-hq' ? '' : `<button class="btn small plain" data-act="shut-house" data-id="${esc(c.id)}">${sure === c.id ? w.sure : w.closeB}</button>`}</p>`)).join('')}</div>
-      <h3 class="group">${w.canOpen}</h3>${full ? `<p class="tip">${w.noPlot}</p>` : ''}<div class="houses">${Object.values(snap.companyTemplates || {}).filter((t) => !openT.has(t.id) || t.id === 'custom').map((t) => card(PLACE[t.archStyle], pair(BUILDINGS[t.id], 0) || t.label, pair(BUILDINGS[t.id], 1) || t.defaultPurpose, '', `<p><button class="btn small go" data-act="open-house" data-id="${esc(t.id)}" ${full ? 'disabled' : ''}>${w.openB}</button></p>`)).join('')}</div>` };
+  build() { // the floors: go to one, add one, close one
+    const mineToo = isOwn(); const list = [...floorsNow()].reverse(); const full = list.length >= MAX_FLOORS; const openT = new Set(list.map((c) => c.template));
+    return { title: w.buildTitle, hint: here()?.name || '', body: `<div class="houses">${list.map((c) => `<article class="house lift">${tile(c, c.plotIndex + 1)}<div><b>${esc(companyName(c))}${c.id === place ? ` <em class="state">${w.co.youAreHere}</em>` : ''}</b><small>${esc(purposeOf(c))}</small><span class="stack">${staff(c.id).map((a) => faceOf(a)).join('')}</span></div><p><button class="btn small go" data-act="enter" data-id="${esc(c.id)}" ${c.id === place ? 'disabled' : ''}>${w.enter}</button>${c.id === 'main-hq' || !mineToo ? '' : `<button class="btn small plain" data-act="shut-house" data-id="${esc(c.id)}">${sure === c.id ? w.sure : w.closeB}</button>`}</p></article>`).join('')}</div>
+      ${mineToo ? `<h3 class="group">${w.canOpen}</h3>${full ? `<p class="tip">${w.noPlot}</p>` : ''}<div class="houses">${Object.values(DEPARTMENTS).filter((t) => !openT.has(t.id) || t.id === 'custom').map((t) => `<article class="house lift">${tile({ template: t.id }, '+')}<div><b>${esc(pair(BUILDINGS[t.id], 0))}</b><small>${esc(pair(BUILDINGS[t.id], 1))}</small></div><p><button class="btn small" data-act="open-house" data-id="${esc(t.id)}" ${full ? 'disabled' : ''}>${w.openB}</button></p></article>`).join('')}</div>` : ''}`, foot: place === HOME ? '' : `<button class="btn plain" data-act="enter" data-id="${HOME}">${w.walk.out}</button>` };
   },
   cost() {
     const r = report(); const all = Math.max(1, r.totals.totalTokens); const limits = snap.planUsage;
@@ -293,8 +326,8 @@ const PANELS = {
     const gauge = (label, n, back, stop) => (n == null ? '' : `<div class="gauge"><p><b>${label}</b><em>${percent(n)}</em></p><i class="meter"><i style="width:${Math.min(100, n)}%"></i>${stop ? `<s style="inset-inline-start:${Math.min(99, stop)}%"></s>` : ''}</i>${back ? `<small>${w.resets(new Date(back * 1000).toLocaleString(w.locale, back * 1000 - Date.now() > 8e7 ? { weekday: 'long', hour: 'numeric', minute: '2-digit' } : { hour: 'numeric', minute: '2-digit' }))}</small>` : ''}</div>`);
     return { title: w.costTitle, hint: w.noKey, body: `${snap.mode === 'live' ? '' : `<p class="note">${w.demoHint}</p>`}${limits ? gauge(w.thisProject, snap.spentFive, 0, snap.limit.five) + gauge(w.five, limits.five, limits.fiveReset) + gauge(w.week, limits.week, limits.weekReset) : `<p class="note">${w.noPlanBar}</p>`}${limitPick(snap.limit, 'limit')}
       <div class="sums two"><p><b>${num(r.totals.totalTokens)}</b>${w.tokens}</p><p><b>${num(r.totals.toolCalls)}</b>${w.tools}</p></div><p class="tip">${w.tokensHint}</p>
-      ${repeats()}<h3 class="group">${w.byBuilding}</h3>${r.companies.map((c) => line(companyName(snap.companies[c.companyId] || { name: c.companyName }), c.totalTokens, `<img src="./art/${artOfPlace(snap.companies[c.companyId])}.webp" alt="">`)).join('')}
-      <h3 class="group">${w.byPerson}</h3>${r.agents.map((a) => line(`${nameOf(a)}${a.archived ? ` (${w.former})` : ''} · ${w.tier[tierOf(a.llmModel)]}`, a.totalTokens || 0, a.archived ? '<i class="face"></i>' : faceOf({ id: a.agentId }))).join('')}` };
+      ${repeats()}<h3 class="group">${w.byBuilding}</h3>${r.companies.map((c) => line(companyName(snap.companies[c.companyId] || { name: c.companyName }), c.totalTokens, tile(snap.companies[c.companyId], (snap.companies[c.companyId]?.plotIndex ?? 0) + 1))).join('')}
+      <h3 class="group">${w.byPerson}</h3>${r.agents.map((a) => line(`${nameOf(a)}${a.archived ? ` (${w.former})` : ''} · ${w.model[tierOf(a.llmModel)]}`, a.totalTokens || 0, a.archived ? '<i class="face"></i>' : faceOf({ id: a.agentId }))).join('')}` };
   },
   news() {
     const list = (snap.boardMessages || []).slice(0, 60);
@@ -317,13 +350,14 @@ const PANELS = {
     return { title: w.memoryTitle, hint: w.memoryHint, body: `<ul class="notes">${(snap.memory || []).map((t, i) => `<li><textarea name="note" data-id="${i}" rows="2" maxlength="400" aria-label="${w.note} ${i + 1}">${esc(t)}</textarea><button class="x" data-act="note-cut" data-id="${i}" aria-label="${w.remove}">${icon('shut')}</button></li>`).join('')}</ul>${snap.memory?.length ? '' : `<p class="none">${w.memoryEmpty}</p>`}
       <form class="send" data-form="note"><input name="message" autocomplete="off" maxlength="400" placeholder="${esc(w.noteEx)}" aria-label="${esc(w.newNote)}"><button class="btn go">${w.add}</button></form><p class="tip">${w.memoryWhere}</p>` };
   },
-  rules() { return { title: w.rulesTitle, hint: w.rulesHint, body: `${askPick(snap.ask, 'ask')}<h3 class="group">${w.limitTitle}</h3>${limitPick(snap.limit, 'limit')}<p class="tip">${w.rulesNote}</p>` }; },
+  rules() { return { title: w.rulesTitle, hint: w.rulesHint, body: `${askPick(snap.ask, 'ask')}${modelRules()}<h3 class="group">${w.limitTitle}</h3>${limitPick(snap.limit, 'limit')}<p class="tip">${w.rulesNote}</p>` }; },
   away() {
     const n = away; if (!n) return null; const count = (k) => n.news.filter((m) => m.k === k); const doneSteps = count('step').filter((m) => m.step === 'done');
     return { title: w.awayTitle, hint: w.awayHint(n.minutes), body: `<div class="sums"><p><b>${doneSteps.length}</b>${w.awayDone}</p><p><b>${new Set(count('file').map((m) => m.text)).size}</b>${w.awayFiles}</p><p><b>${num(n.tokens)}</b>${w.tokens}</p></div>${snap.questions.length ? `<p class="note">${w.awayAsk(snap.questions.length)}</p>` : ''}
       ${n.news.filter((m) => !['file', 'sent', 'joined'].includes(m.k)).slice(0, 14).map(post).join('') || `<p class="none">${w.awayQuiet}</p>`}`, foot: `${snap.result ? `<button class="btn plain" data-act="dock" data-id="result">${w.dock.result}</button>` : ''}<span class="push"></span><button class="btn go" data-act="close">${w.okay}</button>` };
   },
   who() {
+    if (!isOwn()) { const a = crewNow().find((x) => x.id === chosen); if (!a) return null; const c = here(); return { title: nameOf(a), hint: `${jobOf(a)} · ${modelName(a)}`, side: true, portrait: faceOf(a, 'large'), body: `<p class="note">${c.live ? w.co.liveNote : w.co.seen(clockOf(c.at), new Date(c.at).toLocaleDateString(w.locale))}</p>${a.brief ? `<h3 class="group">${w.co.lastJob}</h3><p dir="auto">${esc(a.brief)}</p>` : ''}${wiresOf(a)}`, foot: c.url ? `<a class="btn go" href="${esc(c.url)}" target="_blank" rel="noopener">${w.co.openThread}</a>` : c.go ? `<a class="btn go" href="${esc(c.go.desktop)}">${w.co.desktop}</a>` : '' }; }
     const a = snap.agents[chosen]; if (!a) return null;
     const c = snap.companies[a.companyId]; let body;
     if (tab === 'chat') {
@@ -334,7 +368,7 @@ const PANELS = {
       const mine = steps().filter((s) => s.owner === a.id);
       body = `<h3 class="group">${w.screen}</h3><div class="monitor" dir="ltr"><b>${esc(a.screenTitle || a.activeFile || '')}</b><pre>${esc((a.screenLines || []).join('\n'))}</pre></div>
         ${mine.length ? `<h3 class="group">${w.planTitle}</h3>${mine.map((s) => `<p class="job"><em class="state ${s.status}">${w.col[s.status] || ''}</em>${esc(stepTitle(s.title))}</p>`).join('')}` : ''}
-        <div class="acts">${Object.entries(w.actions).map(([k, t]) => `<button class="btn small" data-act="do" data-id="${k}">${t}</button>`).join('')}</div>
+        ${wiresOf(a)}<div class="acts">${Object.entries(w.actions).map(([k, t]) => `<button class="btn small" data-act="do" data-id="${k}">${t}</button>`).join('')}</div>
         <div class="two"><label>${w.talkTo}<select name="talk"><option value="">…</option>${agents().filter((x) => x.id !== a.id).map((x) => `<option value="${esc(x.id)}">${esc(nameOf(x))}</option>`).join('')}</select></label>
         <label>${w.moveTo}<select name="move">${companies().map((x) => `<option value="${esc(x.id)}" ${x.id === a.companyId ? 'selected' : ''}>${esc(companyName(x))}</option>`).join('')}</select></label></div>
         <button class="btn small bad" data-act="fire">${sure === a.id ? w.sure : w.letGo}</button>`;
@@ -346,6 +380,9 @@ const PANELS = {
       foot: tab === 'chat' ? `<form class="send" data-form="chat"><input name="message" autocomplete="off" maxlength="600" placeholder="${esc(w.write(nameOf(a)))}" aria-label="${esc(w.write(nameOf(a)))}"><button class="btn go">${w.send}</button></form>` : `<button class="btn plain" data-act="enter" data-id="${esc(a.companyId)}">${w.enter}: ${esc(companyName(c))}</button>` };
   },
 };
+/** Who this person is connected to, in words. */
+const wiresOf = (a) => { const l = linksNow().filter((x) => x.a === a.id || x.b === a.id); const by = (id) => crewNow().find((x) => x.id === id); return l.length ? `<h3 class="group">${w.map.title}</h3><ul class="plain cords">${l.map((x) => `<li><span class="lamp ${x.on ? 'on' : ''}" style="--c:${CABLE[x.k]}"></span>${esc(w.map[x.k](nameOf(by(x.a)), nameOf(by(x.b))))}</li>`).join('')}</ul>` : ''; };
+const modelRules = () => `<h3 class="group">${w.ruleTitle}</h3><ul class="plain rules">${w.rulesList.map(([b, t]) => `<li><b>${b}</b> ${t}</li>`).join('')}</ul>`;
 const shareOf = (a) => ((a.usage?.totalTokens || 0) / Math.max(1, report().totals.totalTokens)) * 100;
 function report() {
   const rows = [...agents().map((a) => ({ agentId: a.id, name: a.name, llmModel: a.llmModel, companyId: a.companyId, ...a.usage })), ...(snap.archivedUsage || []).map((a) => ({ ...a, archived: true }))];
@@ -353,29 +390,24 @@ function report() {
   return { totals: of(rows), agents: rows.sort((x, y) => (y.totalTokens || 0) - (x.totalTokens || 0)), companies: companies().map((c) => ({ companyId: c.id, companyName: c.name, ...of(rows.filter((r) => r.companyId === c.id && !r.archived)) })) };
 }
 
-const answerTeam = (x) => ({ ...draft.answers, ...x.answers });
 const allTeams = () => [...(snap.teams || []), ...READY.map((x) => ({ ...x, name: x.name[lang === 'ar' ? 1 : 0] }))];
 const lookOf = (m) => m.look || LOOKS[m.id] || FREE[(m.id || '').length % FREE.length];
 function makePlan() {
-  const team = draft.team && allTeams().find((x) => x.id === draft.team); const a = team ? { ...answersNow(), ...answerTeam(team), team: 'auto' } : answersNow(); const p = recommendStaffing(a);
-  if (team?.departments) { // a team the person saved: exactly those people and buildings
-    p.departments = [p.departments[0], ...team.departments.map((d) => ({ ...d, enabled: true }))]; p.agents = team.people.map((m) => ({ ...m, enabled: true })); const own = p.agents.map((m) => m.llmModel); fitTeam(p, a, p.agents.map((m) => m.id)); p.agents.forEach((m, i) => { m.llmModel = own[i]; });
-  } else fitTeam(p, a, team && team.people.map((m) => m.id));
-  const idea = draft.answers.goal.trim().split(/[,.\n،]/)[0].replace(/^(please |i want |build |make |create )?(an? |the |my )?/i, ''); let name = idea.slice(0, 40); if (idea.length > 40) name = name.replace(/\s+\S*$/, ''); if (name) p.projectName = name[0].toUpperCase() + name.slice(1);
-  p.agents.forEach((a) => { a.name = a.name.replace(/ \(.*\)$/, ''); a.brief = a.brief?.replace(/ for ".*"$/, ''); });
-  // Claude reads the project and writes the real steps. Without it, or when the team is busy, this simple plan is used.
-  if (link.live && snap.connected && !agents().some((x) => x.run)) { draft.base = p; draft.wait = true; draft.stamp = null; draft.asked = send('ask_plan', { payload: spoken(p), extra: { goal: draft.answers.goal, answers: a, lang, limit: draft.limit, ask: draft.ask } }); } else draft.plan = p;
+  if (!draft.people) seatPeople(); const a = answersNow(); const people = [person('pm', a.saving), ...draft.people]; const idea = a.goal.trim().split(/[,.\n،]/)[0].replace(/^(please |i want |build |make |create )?(an? |the |my )?/i, ''); let name = idea.slice(0, 40); if (idea.length > 40) name = name.replace(/\s+\S*$/, '');
+  const p = { projectName: name ? name[0].toUpperCase() + name.slice(1) : snap.project.name, mission: a.goal, structure: a.structure, agents: people, departments: floorsOf(people), stories: simplePlan(people) };
+  // Claude reads the project, asks its questions and writes the real steps. Without it, or when the team is busy, this simple plan is used.
+  if (link.live && snap.connected && !agents().some((x) => x.run)) { draft.base = p; draft.wait = true; draft.asked = send('ask_plan', { payload: spoken(p), extra: { goal: a.goal, answers: a, atOnce: draft.atOnce, lang, limit: draft.limit, ask: draft.ask } }); } else draft.plan = p;
 }
 // The steps in the person's own language, for Claude and for the board
 const spoken = (p) => ({ ...p, stories: p.stories.map((s) => ({ ...s, acceptance: stepDone(s), title: stepTitle(s.title) })) });
 function writing() {
   const at = snap.draft?.status === 'reading' ? 1 : 0; const pm = snap.agents.pm;
-  return { title: w.planning, hint: w.planningHint, body: `<ul class="waits">${w.planWait.map((t, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}">${esc(t)}</li>`).join('')}</ul>${snap.resting && at === 0 ? `<p class="note">${w.tell.resting}</p>` : ''}${pm?.act?.f && at ? `<p class="tip">${esc(busyWith(pm))}</p>` : ''}`, foot: `<button class="btn plain" data-act="q-back">${w.back}</button><span class="push"></span><button class="btn" data-act="plan-skip">${w.planSkip}</button>` };
+  return { title: w.planning, hint: w.planningHint, body: `<ul class="waits">${w.planWait.map((t, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}">${esc(t)}</li>`).join('')}</ul>${snap.resting && at === 0 ? `<p class="note">${w.tell.resting}</p>` : ''}${draft.answers.grill !== 'none' ? `<p class="note">${w.grillWait}</p>` : ''}${pm?.act?.f && at ? `<p class="tip">${esc(busyWith(pm))}</p>` : ''}`, foot: `<button class="btn plain" data-act="q-back">${w.back}</button><span class="push"></span><button class="btn" data-act="plan-skip">${w.planSkip}</button>` };
 }
 /** Claude's plan arrived, or the page was opened again while a plan is waiting. */
 function planArrives() {
   const d = snap.draft; if (!d || !link.live) return;
-  if (!draft && d.extra) draft = { ...freshDraft(), at: QUESTIONS.length - 1, limit: d.extra.limit || firstLimit(), ask: { ...snap.ask, ...d.extra.ask }, answers: { ...freshDraft().answers, ...d.extra.answers, goal: d.extra.goal, team: d.extra.answers?.team === 'full' ? 'full_team' : d.extra.answers?.team || 'auto' }, base: d.payload, wait: true };
+  if (!draft && d.extra) { const x = d.extra; draft = { ...freshDraft(), at: PAGES.length - 1, limit: x.limit || firstLimit(), ask: { ...snap.ask, ...x.ask }, atOnce: x.atOnce || 1, answers: { ...freshDraft().answers, ...x.answers, goal: x.goal }, people: d.payload.agents.filter((a) => a.id !== 'pm'), base: d.payload, wait: true }; }
   if (d.status !== 'ready' || !draft?.wait) return;
   draft.wait = false; draft.plan = { ...structuredClone(d.payload), size: d.size, why: d.why }; if (open !== 'project') { toast(w.planReady); if (!open) show('project'); }
 }
@@ -408,18 +440,16 @@ const post = (m) => { const a = snap.agents[m.from]; return `<div class="post">$
 const inPlan = () => { const on = new Set(draft.plan.departments.filter((d) => d.enabled !== false).map((d) => d.id)); return draft.plan.agents.filter((a) => a.enabled !== false && on.has(a.companyId)); };
 function review() {
   const p = draft.plan; const n = inPlan().length; const makers = inPlan().filter((a) => a.id !== 'pm').length + (draft.compare ? 2 : 0);
-  const arch = { product_hq: 'office', ui_ux_agency: 'bakery', game_dev_studio: 'green', video_dev_studio: 'station', security_firm: 'tower' };
   return { title: w.review, hint: w.reviewHint, wide: true, body: `${p.why ? `<p class="note"><b>${w.size[p.size] || ''}.</b> ${esc(p.why)}</p>` : link.live ? `<p class="note">${w.simplePlan}</p>` : ''}<label>${w.projectName}<input name="plan-name" maxlength="40" value="${esc(p.projectName)}"></label>
-    <h3 class="group">${w.buildTitle} · ${w.peopleN(n)}</h3><div class="crew">${p.departments.map((d, i) => {
-      const main = d.id === 'main-hq'; const on = main || d.enabled !== false; const team = p.agents.map((a, k) => [a, k]).filter(([a]) => a.companyId === d.id);
-      return `<section class="${on ? '' : 'closed'}"><header>${picture(arch[d.template] || 'cottage')}<label class="check"><input type="checkbox" data-act="plan-house" data-id="${i}" ${on ? 'checked' : ''} ${main ? 'disabled' : ''}><span><b>${esc(pair(BUILDINGS[d.template], 0) || d.name)}</b><small>${main ? w.always : esc(pair(BUILDINGS[d.template], 1) || d.purpose)}</small></span></label></header>
-        ${on ? team.map(([a, k]) => `<div class="row"><label class="check"><input type="checkbox" data-act="plan-person" data-id="${k}" ${a.enabled !== false || a.id === 'pm' ? 'checked' : ''} ${a.id === 'pm' ? 'disabled' : ''}>${face(LOOKS[a.id] || FREE[k % FREE.length])}<span><b>${esc(nameOf(a))}</b><small>${esc(a.id === 'pm' ? w.leads : jobOf(a))}</small></span></label>${a.id === 'pm' ? '' : tierPick(a.llmModel, `name="plan-tier" data-id="${k}"`)}</div>`).join('') : ''}</section>`;
-    }).join('')}</div>
-    <h3 class="group">${w.steps}</h3><ol class="todo">${p.stories.map((s, i) => `<li><input name="plan-step" data-id="${i}" maxlength="120" value="${esc(stepTitle(s.title))}" aria-label="${w.step} ${i + 1}"><button class="x" data-act="plan-cut" data-id="${i}" aria-label="${w.remove}">${icon('shut')}</button></li>`).join('')}</ol><button class="btn small plain" data-act="plan-add">${w.addStep}</button>
+    <h3 class="group">${w.people} · ${w.peopleN(n)}</h3><div class="crew">${p.departments.map((d, i) => { const team = p.agents.map((a, k) => [a, k]).filter(([a]) => a.companyId === d.id); return !team.length ? '' : `<section><header>${tile(d, i + 1)}<b>${esc(pair(BUILDINGS[d.template], 0) || d.name)}</b></header>
+        ${team.map(([a, k]) => `<div class="row"><label class="check"><input type="checkbox" data-act="plan-person" data-id="${k}" ${a.enabled !== false || a.id === 'pm' ? 'checked' : ''} ${a.id === 'pm' ? 'disabled' : ''}>${face(lookOf(a))}<span><b>${esc(nameOf(a))}</b><small>${esc(a.id === 'pm' ? w.leads : jobOf(a))}</small></span></label>${a.id === 'pm' ? '' : tierPick(a.llmModel, `name="plan-tier" data-id="${k}"`)}</div>`).join('')}</section>`; }).join('')}</div>
+    <h3 class="group">${w.steps}</h3><ol class="todo">${p.stories.map((s, i) => `<li><input name="plan-step" data-id="${i}" maxlength="120" value="${esc(stepTitle(s.title))}" aria-label="${w.step} ${i + 1}">${stepWho(p, s)}<button class="x" data-act="plan-cut" data-id="${i}" aria-label="${w.remove}">${icon('shut')}</button></li>`).join('')}</ol><button class="btn small plain" data-act="plan-add">${w.addStep}</button>
     <h3 class="group">${w.rulesTitle}</h3><p class="tip">${w.rulesHint}</p>${askPick(draft.ask, 'plan-ask')}<h3 class="group">${w.limitTitle}</h3>${limitPick(draft.limit, 'plan-limit')}
     <h3 class="group">${w.compareTitle}</h3><div class="asks one"><label class="check"><input type="checkbox" name="plan-compare" ${draft.compare ? 'checked' : ''}><span><b>${w.compareAsk[0]}</b><small>${w.compareAsk[1]}</small></span></label></div>`,
     foot: `<button class="btn plain" data-act="q-back">${w.back}</button><span class="push tip">${n > 20 ? w.tooMany : esc(w.estimate(makers < 2 ? 's' : makers < 4 ? 'm' : 'l'))}</span><button class="btn go" data-act="start" ${n > 20 || !n ? 'disabled' : ''}>${w.start}</button>` };
 }
+
+const stepWho = (p, s) => { const a = p.agents.find((x) => x.id === s.owner); return a ? `<span class="by">${face(lookOf(a))}<small>${esc(nameOf(a))}<br>${a.id === 'pm' ? w.lead : modelName(a)}</small></span>` : ''; };
 
 let lastPanel = '';
 function paintPanel() {
@@ -443,8 +473,8 @@ function show(name) {
   open = name; sure = null; paintPanel(); paintDock(); paintTags(); scene?.ring(chosen);
 }
 async function meet(id) {
-  const a = snap.agents[id]; if (!a) return;
-  chosen = id; open = 'who'; tab = 'chat'; sure = null; send('clear_unread', { agentId: id });
+  const a = crewNow().find((x) => x.id === id); if (!a) return;
+  chosen = id; open = 'who'; tab = 'chat'; sure = null; if (isOwn()) send('clear_unread', { agentId: id });
   paintPanel(); paintDock();
   if (!crowd().some((x) => x.id === id)) await enter(a.companyId);
   frameWorker(); scene?.ring(id); paintTags();
@@ -460,7 +490,7 @@ const send = (rpc, payload = {}) => link.send(rpc, payload);
 let queued = false;
 function refresh() { // many events can arrive together, paint once
   if (queued) return; queued = true;
-  setTimeout(() => { queued = false; paintTop(); paintDock(); paintCards(); enter(place, true); moods(); if (!['hire', 'project', 'memory', 'result'].includes(open) || lastPhase !== phaseKey()) paintPanel(); lastPhase = phaseKey(); paintTags(); }, 0);
+  setTimeout(() => { queued = false; paintTop(); paintDock(); paintCards(); enter(place, true); moods(); if (!['hire', 'project', 'memory', 'result', 'newco'].includes(open) || lastPhase !== phaseKey()) paintPanel(); lastPhase = phaseKey(); paintTags(); }, 0);
 }
 let wanted = null; let lastPhase = ''; const phaseKey = () => [snap.phase, snap.draft?.status, snap.resting && !!draft?.wait, open === 'result' && JSON.stringify([snap.compare, snap.receipt?.people.length])].join();
 function onMessage(msg) {
@@ -477,8 +507,8 @@ function onEvent(type, p) {
   }
   if (type === 'board:post' && p.message.k === 'step') { const s = steps().find((x) => x.id === p.message.storyId); if (s && snap.mode !== 'live') speak(p.message.from, `${w.stepWord[p.message.step]}: ${stepTitle(s.title)}`); }
   if (type === 'speak') { speak(p.agentId, p.text); if (open !== 'who' || chosen !== p.agentId) sound.playChime?.(660); }
-  if (type === 'question') { sound.playChime?.(880); const a = snap.agents[p.question.worker]; if (a && !open && place !== HOME && a.companyId !== place) enter(a.companyId); }
-  if (type === 'project:start' && link.live) enter('main-hq');
+  if (type === 'question') { sound.playChime?.(880); const a = snap.agents[p.question.worker]; if (a && !open && isOwn() && place !== HOME && a.companyId !== place) enter(a.companyId); }
+  if (type === 'project:start' && link.live) { at = null; enter('main-hq'); }
   if (type === 'plan:update' && p.finished) { toast(snap.result?.title || w.finished); scene?.cheer(); sound.playChime?.(1046); setTimeout(() => { if (!open && snap.result) show('result'); }, 3500); }
   if (type === 'lighting:change' || type === 'lighting') scene?.light(snap.lighting);
 }
@@ -494,6 +524,8 @@ function welcomeBack() {
 // ---------- what the buttons do ----------
 const twice = (id, run) => { if (sure === id) { sure = null; run(); } else { sure = id; paintPanel(); } };
 const val = (n) => $('panel').querySelector(`[name="${n}"]`)?.value.trim();
+function keepCo() { if (open === 'newco' && !made && val('co-name') != null) coName = { name: val('co-name'), where: val('co-where') }; }
+let coName = { name: '', where: '' }; let replace = false;
 function keepHire() { if (open === 'hire') Object.assign(hire, { name: val('hire-name'), role: val('hire-role'), where: val('hire-where'), power: val('hire-power'), brief: val('hire-brief') }); }
 function keepNotes(tell) { const n = [...$('panel').querySelectorAll('[name=note]')].map((x) => x.value.trim()); if (n.length === snap.memory.length) snap.memory = n; if (tell) send('memory', { notes: snap.memory }); }
 function keepPlan() {
@@ -502,36 +534,34 @@ function keepPlan() {
   $('panel').querySelectorAll('[name=plan-step]').forEach((n) => { const s = draft.plan.stories[n.dataset.id]; if (s && n.value.trim() && n.value.trim() !== stepTitle(s.title)) s.title = n.value.trim(); });
 }
 const ACTS = {
-  dock(id) { if (id === 'village') { show(null); enter(HOME); } else { if (id === 'hire') hire = null; show(open === id ? null : id); } },
+  dock(id) { { if (id === 'hire') hire = null; if (id === 'build' && !here()) id = 'village'; if (!['village', 'map', 'build', 'connect', 'you'].includes(id) && !isOwn()) at = null; show(open === id ? null : id); } },
   close() { keepPlan(); show(null); },
-  enter(id) { if (open !== 'who' || snap.agents[chosen]?.companyId !== id) show(null); enter(id); },
+  enter(id) { if (open !== 'who' || crewNow().find((a) => a.id === chosen)?.companyId !== id) show(null); enter(id); },
+  'go-in': goIn, replace() { replace = true; paintPanel(); }, 'new-company'() { made = null; if (!town().length || snap.lobby || snap.mode !== 'demo') { show('newco'); return; } show('newco'); },
+  async 'make-company'() { keepCo(); if (!coName.name) { toast(w.co.needName); $('panel').querySelector('[name=co-name]').focus(); return; } const c = await send('new_company', coName); if (!c?.go) return; made = { ...c, name: coName.name }; coName = { name: '', where: coName.where }; paintPanel(); },
+  async visit(id) { const c = await send('visit', { id }); if (c?.url) location.assign(c.url); }, forget(id) { twice(`forget:${id}`, () => { if (at === id) { at = null; enter(HOME); } send('forget_company', { id }); }); },
+  saving(id) { draft.answers.saving = id; draft.people.forEach((p) => { if (CREW.some((x) => x.id === p.id)) p.llmModel = person(p.id, id).llmModel; }); paintPanel(); }, grill(id) { draft.answers.grill = id; paintPanel(); }, 'crew-cut'(i) { draft.people.splice(i, 1); paintPanel(); },
   who: meet,
   tab(id) { tab = id; sure = null; paintPanel(); },
-  lang() { keepPlan(); keepHire(); lang = lang === 'ar' ? 'en' : 'ar'; store.set('lang', lang); speakLanguage(); },
+  lang() { keepPlan(); keepHire(); keepCo(); lang = lang === 'ar' ? 'en' : 'ar'; store.set('lang', lang); speakLanguage(); },
   light() { const next = { day: 'golden', golden: 'night', night: 'day' }[snap.lighting] || 'golden'; send('lighting', { lighting: next }); },
   sound() { soundOn = sound.toggle(); paintTop(); },
   reply(id, el) { send('answer', { id, answer: el.dataset.say }); },
   change() { const lead = snap.agents.pm || agents()[0]; if (lead) meet(lead.id); },
-  'ready-team'(id) { draft.team = draft.team === id ? null : id; paintPanel(); },
-  'save-team'() { const name = snap.project.name; const team = { id: `t${Date.now().toString(36)}`, name, answers: {}, people: agents().map((a) => ({ id: a.id, name: a.name, title: a.title, rolePreset: a.rolePreset, companyId: a.companyId, llmModel: a.llmModel, brief: a.brief, look: cast[a.id] || looks[a.id] })), departments: companies().filter((c) => c.id !== 'main-hq').map((c) => ({ id: c.id, name: c.name, template: c.template })) }; const kept = (snap.teams || []).filter((x) => x.name !== name); if (snap.mode === 'live' && snap.project.answers) team.answers = { projectType: snap.project.answers.projectType, deliverables: snap.project.answers.deliverables }; send('teams', { teams: [team, ...kept] }); toast(w.teamSaved(name)); },
+  'ready-team'(id) { draft.team = draft.team === id ? null : id; draft.people = null; paintPanel(); },
+  'save-team'() { const name = snap.project.name; const team = { id: `t${Date.now().toString(36)}`, name, answers: {}, people: agents().map((a) => ({ id: a.id, name: a.name, title: a.title, rolePreset: a.rolePreset, companyId: a.companyId, llmModel: a.llmModel, brief: a.brief, look: cast[a.id] || looks[a.id] })), departments: companies().filter((c) => c.id !== 'main-hq').map((c) => ({ id: c.id, name: c.name, template: c.template })) }; const kept = (snap.teams || []).filter((x) => x.name !== name); if (snap.project.answers) team.answers = { projectType: snap.project.answers.projectType }; send('teams', { teams: [team, ...kept] }); toast(w.teamSaved(name)); },
   'note-cut'(i) { keepNotes(); const notes = [...snap.memory]; notes.splice(i, 1); send('memory', { notes }).then(paintPanel); snap.memory = notes; paintPanel(); },
   play() { send('demo', { on: !snap.playing }); },
   idea(_, el) { const t = $('panel').querySelector('textarea'); t.value = el.textContent; draft.answers.goal = t.value; t.focus(); },
-  answer(id) {
-    const q = QUESTIONS[draft.at];
-    if (q.type === 'multi') { const now = answersNow().deliverables; draft.answers.deliverables = now.includes(id) ? now.filter((x) => x !== id) : [...now, id]; } else { draft.answers[q.id] = id; draft.team = null; if (q.id === 'projectType') draft.answers.deliverables = null; }
-    paintPanel();
-  },
+  answer(id) { if (PAGES[draft.at] === 'type') { draft.answers.projectType = id; draft.answers.structure = null; } else draft.answers.structure = id; draft.team = null; draft.people = null; paintPanel(); },
   'q-next'() {
+    if (PAGES[draft.at] !== 'idea') { draft.at += 1; paintPanel(); return; }
     if (!draft.answers.goal.trim()) { toast(w.needIdea); $('panel').querySelector('textarea')?.focus(); return; }
-    if (!draft.team && draft.at < QUESTIONS.length - 1) draft.at += 1; else makePlan();
-    paintPanel();
+    makePlan(); paintPanel();
   },
   'plan-skip'() { draft.plan = draft.base; draft.wait = false; send('drop_plan'); paintPanel(); },
   undo(id) { twice(`undo:${id}`, () => { send('undo', { id }); }); }, redo() { send('redo'); },
-  'q-skip'() { makePlan(); paintPanel(); },
   'q-back'() { if (draft.wait || snap.draft) send('drop_plan'); if (draft.wait) draft.wait = false; else if (draft.plan) draft.plan = null; else draft.at -= 1; paintPanel(); },
-  'plan-house'(i) { keepPlan(); const d = draft.plan.departments[i]; d.enabled = d.enabled === false; draft.plan.agents.forEach((a) => { if (a.companyId === d.id) a.enabled = d.enabled; }); paintPanel(); },
   'plan-person'(i) { keepPlan(); const a = draft.plan.agents[i]; a.enabled = a.enabled === false; paintPanel(); },
   'plan-cut'(i) { keepPlan(); draft.plan.stories.splice(i, 1); paintPanel(); },
   'plan-add'() { keepPlan(); const s = draft.plan.stories; s.push({ id: `S${Date.now().toString(36)}`, title: w.newStep, status: 'backlog', owner: inPlan()[0]?.id || 'pm', companyId: 'main-hq', acceptance: [] }); paintPanel(); const all = $('panel').querySelectorAll('[name=plan-step]'); all[all.length - 1].select(); },
@@ -539,8 +569,8 @@ const ACTS = {
     keepPlan(); const plan = draft.plan; const on = new Set(inPlan().map((a) => a.id));
     plan.agents = plan.agents.filter((a) => on.has(a.id)); // people in closed buildings stay home
     plan.stories.forEach((s) => { s.acceptance = stepDone(s); s.title = stepTitle(s.title); s.status = 'backlog'; if (!on.has(s.owner)) s.owner = plan.agents[0].id; }); // from here on in the person's own language
-    plan.agents.forEach((a) => { if (a.look) looks[a.id] = a.look; }); plan.mission = draft.answers.goal; const mine = draft.team && allTeams().find((x) => x.id === draft.team); const answers = mine ? answerTeam(mine) : answersNow();
-    send('apply_staffing', { payload: plan, extra: { goal: draft.answers.goal, answers, lang, limit: draft.limit, ask: draft.ask, compare: draft.compare } }); draft = null; show(null); shown = null; enter('main-hq'); toast(link.live && snap.resting ? w.tell.resting : w.started);
+    plan.agents.forEach((a) => { if (a.look) looks[a.id] = a.look; }); plan.mission = draft.answers.goal; plan.departments.forEach((d) => { d.enabled = d.id === 'main-hq' || plan.agents.some((a) => a.companyId === d.id); });
+    send('apply_staffing', { payload: plan, extra: { goal: draft.answers.goal, answers: answersNow(), atOnce: draft.atOnce, lang, limit: draft.limit, ask: draft.ask, compare: draft.compare } }); at = null; replace = false; draft = null; show(null); shown = null; enter('main-hq'); toast(link.live && snap.resting ? w.tell.resting : w.started);
   },
   pick(id) { if (picked.has(id)) picked.delete(id); else picked.add(id); paintPanel(); },
   'fire-many'() { twice('many', () => { send('bulk_fire_agents', { agentIds: [...picked], reason: 'Let go from the team panel' }); picked.clear(); refresh(); }); },
@@ -553,11 +583,10 @@ const ACTS = {
     hire = null; show(null); toast(w.hired(name));
   },
   'look-left'() { scene.turn(-18); }, 'look-right'() { scene.turn(18); }, 'look-in'() { scene.zoom(0.8); }, 'look-out'() { scene.zoom(1.25); }, 'look-rest'() { if (open === 'who') show(null); scene.rest(); },
-  'walk-to'(id) { if (id === 'out') goOut(); else if (!scene.walkTo(+id || id)) goIn(id); },
+  'walk-to'(id) { scene.walkTo(id); },
   near() { const n = scene?.near(); if (n) DO[n.k](n.id); },
   me(look) { mine = look; store.set('me', look); paintPanel(); enter(place, true).then(paintTurn); },
-  villager(art) { hire = { look: art }; show('hire'); },
-  'open-house'(id) { const before = new Set(Object.keys(snap.companies)); send('create_company', { payload: { template: id, name: snap.companyTemplates[id].label, spawnStarterTeam: agents().length < 18 } }); setTimeout(() => { const c = companies().find((x) => !before.has(x.id)); if (c) { show(null); enter(c.id); toast(w.opened(companyName(c))); } }, link.live ? 500 : 0); },
+  'open-house'(id) { const before = new Set(Object.keys(snap.companies)); send('create_company', { payload: { template: id, name: DEPARTMENTS[id].label } }); setTimeout(() => { const c = companies().find((x) => !before.has(x.id)); if (c) { show(null); enter(c.id); toast(w.opened(companyName(c))); } }, link.live ? 500 : 0); },
   'shut-house'(id) { twice(id, () => { const n = companyName(snap.companies[id]); send('delete_company', { companyId: id }); toast(w.closed(n)); refresh(); }); },
   do(id) { send('agent_action', { agentId: chosen, action: id }); scene?.hop(chosen); },
   fire() { twice(chosen, () => { const n = nameOf(snap.agents[chosen]); send('fire_agent', { agentId: chosen, reason: 'Let go from the village' }); show(null); toast(w.left(n)); }); },
@@ -568,6 +597,7 @@ document.addEventListener('click', (e) => { const el = e.target.closest('[data-a
 document.addEventListener('input', (e) => { if (e.target.name === 'goal') draft.answers.goal = e.target.value; });
 document.addEventListener('change', (e) => {
   const { name, value, dataset } = e.target;
+  if (name === 'crew-tier') draft.people[dataset.id].llmModel = TIERS[value]; if (name === 'at-once') draft.atOnce = +value; if (name === 'crew-add' && value) { draft.people.push(person(value, draft.answers.saving)); paintPanel(); }
   if (name === 'plan-tier') draft.plan.agents[dataset.id].llmModel = TIERS[value];
   if (name === 'ask') send('rules', { ask: { [dataset.id]: e.target.checked } }); if (name === 'limit') send('rules', { limit: { ...snap.limit, [dataset.id]: +value } });
   if (name === 'plan-compare') { keepPlan(); draft.compare = e.target.checked; paintPanel(); }
@@ -613,7 +643,7 @@ function watchPointer() {
     const hit = scene.pick(e.clientX, e.clientY);
     if (!hit) { if (open === 'who') show(null); scene.walk(e.clientX, e.clientY); return; } if (hit === 'me') { show('you'); return; } if (hit.startsWith('door:')) { scene.walkTo(hit.slice(5)); return; }
     if (hit.startsWith('screen:')) { meet(hit.slice(7)).then(() => { tab = 'work'; paintPanel(); }); return; }
-    if (hit.startsWith('villager')) { scene.hop(hit); const art = lookIn(hit); ACTS.villager(art); } else meet(hit);
+    meet(hit);
   });
   c.addEventListener('pointercancel', (e) => { touch.delete(e.pointerId); down = null; });
 }
@@ -622,20 +652,19 @@ async function boot() {
   $('wait').textContent = w.opening; document.documentElement.lang = lang; document.documentElement.dir = w.dir;
   link = await connect(lang, onMessage); snap = link.snapshot;
   try {
-    painted = await fetch('./art/people.json').then((r) => r.json());
-    scene = createStage($('scene')); scene.resize(); scene.light(snap.lighting); watchPointer(); watchStick(); scene.onEnter(goIn); scene.onLeave(goOut);
+    scene = createStage($('scene')); scene.resize(); scene.light(snap.lighting); watchPointer(); watchStick(); scene.onEnter((kind, id) => DO[kind](id));
   } catch (e) { scene = null; document.body.classList.add('flat'); toast(w.noScene); }
   place = '';
   speakLanguage();
-  await enter(HOME, true);
+  const inside = !snap.lobby && link.inside; await enter(inside ? 'main-hq' : HOME, true);
   document.body.classList.add('ready'); if (scene && !store.get('walked', false)) { toast(matchMedia('(pointer: coarse)').matches ? w.walk.touch : w.walk.hint); store.set('walked', true); }
   if (scene) {
     addEventListener('resize', () => { scene.resize(); frameWorker(); });
     const loop = (t) => { if (!window.still) { scene.frame(t); placeTags(); offer(); if (soundOn) sound.playKeyClick(crowd().filter((a) => a.status === 'working').length); } requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
-  window.preview = { scene, step: (n = 90) => { for (let i = 0; i < n; i++) scene.frame(i * 16, true); placeTags(); offer(); }, acts: ACTS, get snap() { return snap; }, link };
-  planArrives(); if (link.live && (snap.phase === 'empty' || draft)) show('project'); welcomeBack(); seen(); setInterval(seen, 20000); setInterval(paintTop, 30000);
+  window.preview = { scene, step: (n = 90) => { const draw = scene.renderer.render; scene.renderer.render = () => {}; for (let i = 0; i < n; i++) scene.frame(i * 16, true); scene.renderer.render = draw; scene.frame(0, true); placeTags(); offer(); }, acts: ACTS, get snap() { return snap; }, link };
+  planArrives(); if (link.live && !snap.lobby && (snap.phase === 'empty' || draft)) show('project'); else if (snap.lobby) show('village'); welcomeBack(); seen(); setInterval(seen, 20000); setInterval(paintTop, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { welcomeBack(); seen(); } });
 }
 boot();

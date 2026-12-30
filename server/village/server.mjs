@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Companies, cardOf, linksTo } from './companies.mjs';
 import { HookDesk } from './hooks.mjs';
 import { VillageStore } from './store.mjs';
 
@@ -39,15 +40,21 @@ async function listen(server, first) {
   throw new Error('No free port for the village');
 }
 
-export async function openVillage({ root, shared, port = Number(process.env.COMPANY_PORT) || 4747 } = {}) {
+/** lobby: opened outside any project. Then there is no own company, only the square with all the others. */
+export async function openVillage({ root, shared, lobby = false, port = Number(process.env.COMPANY_PORT) || 4747 } = {}) {
   const store = new VillageStore(root, shared); const desk = new HookDesk(store); const key = randomBytes(18).toString('base64url'); const lines = new Set();
   let resultUrl = '';
-  const snapshot = () => ({ ...store.snapshot(), resultUrl });
-  let soon = null;
+  const all = shared ? new Companies(shared) : null; const own = cardOf(store.state, { root }).id; let city = []; let print = '';
+  const look = () => { city = all ? all.list().map((c) => ({ ...c, go: linksTo(c.root), own: c.id === own && !lobby })) : []; const p = JSON.stringify(city.filter((c) => !c.own)); const moved = p !== print; print = p; return moved; };
+  const card = () => { if (!all || lobby) return; try { all.write(cardOf(store.state, { root })); } catch { /* the shared folder is read only */ } };
+  const snapshot = () => ({ ...store.snapshot(), resultUrl, lobby, id: own, city });
+  const tellAll = () => { for (const l of lines) l.write(`data: ${JSON.stringify({ type: 'snapshot', snapshot: snapshot() })}\n\n`); };
+  let soon = null; let later = null; store.on('event', () => { later ||= setTimeout(() => { later = null; card(); }, 800); });
+  const watch = setInterval(() => { if (lines.size && look()) tellAll(); }, 3000); watch.unref();
   store.on('event', (event) => {
     const quiet = /^(usage|agent:update|inbox|connection)/.test(event.type);
     if (!quiet) for (const l of lines) l.write(`data: ${JSON.stringify({ type: 'event', event: { type: event.type, payload: event.payload }, snapshot: snapshot() })}\n\n`);
-    else soon ||= setTimeout(() => { soon = null; for (const l of lines) l.write(`data: ${JSON.stringify({ type: 'snapshot', snapshot: snapshot() })}\n\n`); }, 200);
+    else soon ||= setTimeout(() => { soon = null; tellAll(); }, 200);
   });
 
   const DO = {
@@ -67,6 +74,10 @@ export async function openVillage({ root, shared, port = Number(process.env.COMP
     answer: (m) => store.answer(m.id, m.answer), rules: (m) => store.setRules(m), memory: (m) => store.setMemory(m.notes || []), teams: (m) => store.setTeams(m.teams || []),
     step: (m) => { const s = store.state.plan.stories.find((x) => x.id === m.id); if (s && m.title) { s.title = String(m.title).slice(0, 160); store.changed('plan:update'); } },
     clear_unread: () => {},
+    // the other companies on the square
+    visit: (m) => { const url = all?.url(String(m.id)); if (!url) throw new Error('This company is closed. Open its Claude Code first.'); return { url }; },
+    new_company: (m) => { if (!all) throw new Error('There is no shared folder for companies'); const c = all.create(m.name, m.where); look(); tellAll(); return { id: c.id, root: c.root, go: linksTo(c.root) }; },
+    forget_company: (m) => { all?.forget(String(m.id)); look(); tellAll(); },
   };
 
   const server = http.createServer(async (req, res) => {
@@ -76,12 +87,12 @@ export async function openVillage({ root, shared, port = Number(process.env.COMP
       if ((req.headers['x-village-key'] || url.searchParams.get('key')) !== key) return json(401, { error: 'Open the village from Claude Code with /company' });
       try {
         if (req.method === 'GET' && url.pathname === '/api/live') {
-          res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' }); res.write(`data: ${JSON.stringify({ type: 'snapshot', snapshot: snapshot() })}\n\n`);
+          res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' }); look(); res.write(`data: ${JSON.stringify({ type: 'snapshot', snapshot: snapshot() })}\n\n`);
           lines.add(res); const beat = setInterval(() => res.write(': \n\n'), 20000); req.on('close', () => { clearInterval(beat); lines.delete(res); }); return undefined;
         }
         if (req.method !== 'POST') return json(405, {});
         const m = await body(req);
-        if (url.pathname === '/api/do') { if (!Object.hasOwn(DO, m.rpc)) return json(400, { error: `Unknown: ${m.rpc}` }); await DO[m.rpc](m); return json(200, { ok: true }); }
+        if (url.pathname === '/api/do') { if (!Object.hasOwn(DO, m.rpc)) return json(400, { error: `Unknown: ${m.rpc}` }); const data = await DO[m.rpc](m); return json(200, { ok: true, ...(data?.url || data?.go ? { data } : {}) }); }
         if (url.pathname === '/api/hook') { const stop = new AbortController(); res.on('close', () => { if (!res.writableEnded) stop.abort(); }); const out = await desk.handle(m, stop.signal); return res.destroyed ? undefined : json(200, out); }
         if (url.pathname === '/api/plan-usage') {
           const l = m.rate_limits; if (l) { store.planUse({ five: l.five_hour?.used_percentage ?? null, fiveReset: l.five_hour?.resets_at ?? 0, week: l.seven_day?.used_percentage ?? null, weekReset: l.seven_day?.resets_at ?? 0, ts: Date.now() }); } return json(200, { ok: true });
@@ -97,9 +108,9 @@ export async function openVillage({ root, shared, port = Number(process.env.COMP
 
   const at = await listen(server, port); resultUrl = `http://localhost:${await listen(show, 0)}/`;
   fs.mkdirSync(store.dir, { recursive: true }); store.save();
-  const door = path.join(store.dir, 'village.json'); fs.writeFileSync(door, JSON.stringify({ port: at, key, pid: process.pid }), { mode: 0o600 });
+  const door = path.join(store.dir, 'village.json'); fs.writeFileSync(door, JSON.stringify({ port: at, key, pid: process.pid }), { mode: 0o600 }); card(); look();
   return {
-    store, desk, key, port: at, url: `http://localhost:${at}/village/#key=${key}`,
-    close() { store.close(); try { if (JSON.parse(fs.readFileSync(door)).pid === process.pid) fs.unlinkSync(door); } catch { /* already gone */ } for (const l of lines) l.end(); for (const x of [server, show]) { x.close(); x.closeAllConnections?.(); } },
+    store, desk, key, port: at, companies: all, card: () => ({ ...cardOf(store.state), id: own }), url: `http://localhost:${at}/village/#key=${key}`,
+    close() { clearInterval(watch); clearTimeout(later); store.close(); store.state.connected = false; card(); try { if (JSON.parse(fs.readFileSync(door)).pid === process.pid) fs.unlinkSync(door); } catch { /* already gone */ } for (const l of lines) l.end(); for (const x of [server, show]) { x.close(); x.closeAllConnections?.(); } },
   };
 }

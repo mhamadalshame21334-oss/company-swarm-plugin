@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { inside } from './risk.mjs';
 import { SavePoints } from './saves.mjs';
-import { BUILDING_SLOTS, COMPANY_TEMPLATES, CORE_ROLES, HIRE_ROLE_PRESETS } from '../roles.mjs';
+import { DEPARTMENTS, MAX_FLOORS, linksOf, stronger, wrongModels } from '../../public/village/structure.js';
+import { CORE_ROLES, HIRE_ROLE_PRESETS } from '../roles.mjs';
 
 export const MAX_PEOPLE = 20;
 const TIER = (m = '') => (/carbon|opus|strong/i.test(m) ? 'opus' : /neon|sonnet|balanced/i.test(m) ? 'sonnet' : 'haiku');
@@ -22,11 +23,11 @@ export function covers(pattern, file) {
   if (!p.includes('*')) return f === p || f.startsWith(`${p}/`);
   return new RegExp(`^${p.split(/(\*\*\/?|\*)/).map((x) => (x === '*' ? '[^/]*' : x.startsWith('**') ? '.*' : x.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))).join('')}(/|$)`).test(f);
 }
+const LEVELS = ['hard', 'build', 'easy'];
 const STATUSES = ['backlog', 'in_progress', 'qa', 'done'];
 
 function hq() {
-  const t = COMPANY_TEMPLATES.product_hq;
-  return { id: 'main-hq', name: t.label, purpose: t.defaultPurpose, template: 'product_hq', archStyle: t.archStyle, plotIndex: 0 };
+  return { id: 'main-hq', name: DEPARTMENTS.product_hq.label, purpose: '', template: 'product_hq', plotIndex: 0 };
 }
 
 export class VillageStore extends EventEmitter {
@@ -44,7 +45,7 @@ export class VillageStore extends EventEmitter {
   fresh(keep = {}) {
     return { version: 1, mode: 'live', phase: 'empty', lighting: 'day', maxWorkers: MAX_PEOPLE, project: { name: path.basename(this.root), idea: '', lang: 'en' },
       companies: { 'main-hq': hq() }, agents: {}, plan: { stories: [] }, archivedUsage: [], directChats: {}, boardMessages: [], inbox: [], questions: [], files: {}, result: null,
-      limit: { tokens: 0, five: 0 }, allowed: [], spentFive: 0, stopped: null, reads: {}, sentBack: 0, points: [], undone: null, compare: null, draft: null, ask: { delete: true, install: true, online: true, outside: true }, planUsage: null, trouble: null, ...keep };
+      limit: { tokens: 0, five: 0 }, allowed: [], spentFive: 0, stopped: null, reads: {}, sentBack: 0, points: [], undone: null, compare: null, draft: null, talks: {}, structure: '', atOnce: 1, since: now(), ask: { delete: true, install: true, online: true, outside: true }, planUsage: null, trouble: null, ...keep };
   }
 
   load() { try { const s = JSON.parse(fs.readFileSync(this.file, 'utf8')); return s.version === 1 ? s : null; } catch { return null; } }
@@ -67,7 +68,7 @@ export class VillageStore extends EventEmitter {
 
   snapshot() {
     const { inbox, reads, ...rest } = this.state;
-    return { ...rest, receipt: this.receipt(), savesOff: this.saves.off, quiet: this.quiet(), waitingWords: inbox.filter((m) => !m.delivered).length, memory: this.memory(), teams: this.teams(), companyTemplates: COMPANY_TEMPLATES, rolePresets: HIRE_ROLE_PRESETS, buildingSlots: BUILDING_SLOTS };
+    return { ...rest, receipt: this.receipt(), savesOff: this.saves.off, quiet: this.quiet(), waitingWords: inbox.filter((m) => !m.delivered).length, memory: this.memory(), teams: this.teams(), companyTemplates: DEPARTMENTS, rolePresets: HIRE_ROLE_PRESETS, buildingSlots: MAX_FLOORS, links: linksOf(this.state) };
   }
 
   people() { return Object.values(this.state.agents); }
@@ -87,16 +88,16 @@ export class VillageStore extends EventEmitter {
     const preset = HIRE_ROLE_PRESETS[p.rolePreset]; const core = CORE_ROLES.find?.((r) => r.id === p.id);
     const title = cut(p.title || core?.title || preset?.label || 'Helper', 60);
     return { id: p.id, name: cut(p.name || core?.name || title, 24), title, rolePreset: preset ? p.rolePreset : 'specialist', companyId: this.state.companies[p.companyId] ? p.companyId : 'main-hq',
-      llmModel: TIER(p.llmModel), brief: cut(p.brief, 300), last: null, starting: 0, status: 'idle', act: null, currentActivity: '', activeFile: '', screenTitle: '', screenLines: [], paused: false, run: null, usage: zero() };
+      llmModel: TIER(p.llmModel), pick: TIER(p.llmModel), brief: cut(p.brief, 300), last: null, starting: 0, status: 'idle', act: null, currentActivity: '', activeFile: '', screenTitle: '', screenLines: [], paused: false, run: null, usage: zero() };
   }
 
-  openHouse({ template, name, id: want, spawnStarterTeam } = {}) {
-    const t = COMPANY_TEMPLATES[template]; if (!t) throw new Error('No such building');
-    const used = new Set(Object.values(this.state.companies).map((c) => c.plotIndex)); const plot = BUILDING_SLOTS.find((s) => !used.has(s.index));
-    if (!plot) throw new Error('All 6 plots are used');
+  /** Opens a floor for a department. */
+  openHouse({ template, name, id: want } = {}) {
+    const t = Object.hasOwn(DEPARTMENTS, template) && DEPARTMENTS[template]; if (!t) throw new Error('No such department');
+    const used = new Set(Object.values(this.state.companies).map((c) => c.plotIndex)); const floor = Array.from({ length: MAX_FLOORS }, (_, i) => i).find((i) => !used.has(i));
+    if (floor === undefined) throw new Error(`A company has room for ${MAX_FLOORS} floors`);
     let key = want || slug(name || t.label) || id('house'); while (this.state.companies[key]) key = id('house');
-    this.state.companies[key] = { id: key, name: cut(name || t.label, 60), purpose: t.defaultPurpose, template, archStyle: t.archStyle, plotIndex: plot.index };
-    if (spawnStarterTeam) for (const p of t.starterTeam) if (this.people().length < MAX_PEOPLE) this.hire({ ...p, id: undefined, companyId: key, brief: p.activity }, false);
+    this.state.companies[key] = { id: key, name: cut(name || t.label, 60), purpose: '', template, plotIndex: floor };
     this.changed('company:created', { company: this.state.companies[key] }); return key;
   }
 
@@ -150,15 +151,19 @@ export class VillageStore extends EventEmitter {
     const all = d.payload.agents || []; const known = new Map(all.map((a) => [a.id, a])); const bad = [...people.map((p) => p.worker), ...steps.map((s) => s.owner)].filter((x) => !known.has(x));
     if (bad.length) throw new Error(`Not in the list of people: ${[...new Set(bad)].join(', ')}. You can choose from: ${[...known.keys()].join(', ')}.`);
     if (!steps.length) throw new Error('The plan needs at least one step');
+    const mine = all.filter((a) => a.enabled !== false).map((a) => a.id); const picked = d.payload.structure && new Set(['pm', ...mine]); // the person chose exactly these people
+    const extra = picked && [...new Set([...people.map((p) => p.worker), ...steps.map((s) => s.owner)])].filter((x) => !picked.has(x)); if (extra?.length) throw new Error(`The user picked this team: ${mine.join(', ')}. Do not add ${extra.join(', ')}. If the team does not fit, say so in "why", and the user can change it.`);
+    const idle = picked && mine.filter((x) => x !== 'pm' && !steps.some((s) => s.owner === x)); if (idle?.length) throw new Error(`The user picked ${idle.join(', ')} too. Give everyone at least one step.`);
+    const model = (id) => id !== 'pm' && ((!picked && TIER(people.find((p) => p.worker === id)?.model || known.get(id).llmModel)) || TIER(known.get(id).llmModel)); const wrong = wrongModels(steps, model); if (wrong.length && !this.told) { this.told = true; throw new Error(`This plan would waste usage: ${wrong.join(' ')}`); } this.told = false;
     const on = new Map(people.map((p) => [p.worker, p])); for (const s of steps) if (!on.has(s.owner)) on.set(s.owner, {});
-    const agents = all.map((a) => { const p = on.get(a.id); return { ...a, enabled: a.id === 'pm' || !!p, ...(p?.job ? { brief: cut(p.job, 300) } : {}), ...(p?.model ? { llmModel: TIER(p.model) } : {}) }; });
-    const open = new Set(agents.filter((a) => a.enabled).map((a) => a.companyId));
-    d.payload = { ...d.payload, agents, departments: (d.payload.departments || []).map((x) => ({ ...x, enabled: x.id === 'main-hq' || open.has(x.id) })), stories: steps.slice(0, 40).map((s, i) => ({ id: cut(s.id || `S${i + 1}`, 20), title: cut(s.title, 160), owner: s.owner, status: 'backlog', acceptance: (s.acceptance || []).slice(0, 6).map((t) => cut(t, 160)), files: (s.files || []).slice(0, 30).map((f) => cut(f, 200)) })) };
+    const agents = all.map((a) => { const p = on.get(a.id); return { ...a, enabled: a.id === 'pm' || !!p, ...(p?.job ? { brief: cut(p.job, 300) } : {}), ...(p?.model && !picked ? { llmModel: TIER(p.model) } : {}) }; });
+    const ids = steps.map((s, i) => cut(s.id || `S${i + 1}`, 20)); const open = new Set(agents.filter((a) => a.enabled).map((a) => a.companyId));
+    d.payload = { ...d.payload, agents, departments: (d.payload.departments || []).map((x) => ({ ...x, enabled: x.id === 'main-hq' || open.has(x.id) })), stories: steps.slice(0, 40).map((s, i) => ({ id: cut(s.id || `S${i + 1}`, 20), title: cut(s.title, 160), owner: s.owner, level: LEVELS.includes(s.level) ? s.level : 'build', after: (s.after || []).filter((x) => ids.includes(x)).slice(0, 6), status: 'backlog', acceptance: (s.acceptance || []).slice(0, 6).map((t) => cut(t, 160)), files: (s.files || []).slice(0, 30).map((f) => cut(f, 200)) })) };
     Object.assign(d, { status: 'ready', size: cut(size, 20), why: cut(why, 400) }); this.changed('draft'); return on.size;
   }
 
   start(plan, extra = {}) {
-    const s = this.fresh({ connected: this.state.connected, waiting: this.state.waiting, resting: this.state.resting, planUsage: this.state.planUsage, lighting: this.state.lighting });
+    const s = this.fresh({ connected: this.state.connected, waiting: this.state.waiting, resting: this.state.resting, planUsage: this.state.planUsage, lighting: this.state.lighting, since: this.state.since || now(), structure: cut(plan.structure, 20), atOnce: Math.max(1, Math.min(3, Number(extra.atOnce) || 1)) });
     s.project = { name: cut(plan.projectName, 60), idea: cut(plan.mission || extra.goal, 2000), lang: extra.lang === 'ar' ? 'ar' : 'en', answers: extra.answers || {}, startedAt: now() };
     s.limit = this.cleanLimit(extra.limit); s.ask = { ...s.ask, ...this.cleanAsk(extra.ask) };
     this.state = s; this.locks.clear();
@@ -173,7 +178,7 @@ export class VillageStore extends EventEmitter {
   }
 
   cleanStep(x, i) {
-    return { id: cut(x.id || `S${i + 1}`, 20), title: cut(x.title, 160), status: STATUSES.includes(x.status) ? x.status : 'backlog', owner: this.state.agents[x.owner] ? x.owner : this.lead()?.id, companyId: 'main-hq', files: (x.files || []).slice(0, 30).map((t) => cut(t, 200)), acceptance: (x.acceptance || []).slice(0, 6).map((t) => cut(t, 160)) };
+    return { id: cut(x.id || `S${i + 1}`, 20), title: cut(x.title, 160), status: STATUSES.includes(x.status) ? x.status : 'backlog', owner: this.state.agents[x.owner] ? x.owner : this.lead()?.id, companyId: 'main-hq', level: LEVELS.includes(x.level) ? x.level : 'build', after: (Array.isArray(x.after) ? x.after : []).slice(0, 6).map((t) => cut(t, 20)), back: Number(x.back) || 0, up: x.up || null, files: (x.files || []).slice(0, 30).map((t) => cut(t, 200)), acceptance: (x.acceptance || []).slice(0, 6).map((t) => cut(t, 160)) };
   }
 
   cleanLimit(l = {}) { const n = (v, max) => Math.max(0, Math.min(max, Number(v) || 0)); return { tokens: n(l.tokens, 1e9), five: n(l.five, 1000) }; }
@@ -196,7 +201,7 @@ export class VillageStore extends EventEmitter {
       if (s.status === 'backlog') {
         const sha = await this.saves.save(`before ${s.id}: ${s.title}`);
         if (sha) { this.state.points = [...this.state.points.filter((p) => p.step !== s.id), { step: s.id, sha, ts: now() }].slice(-60); this.state.undone = null; }
-      } else if (s.status !== 'in_progress') this.state.sentBack += 1;
+      } else if (s.status !== 'in_progress') { this.state.sentBack += 1; s.back = (s.back || 0) + 1; const m = this.state.agents[owner]; if (s.back >= 2 && m && owner !== this.lead()?.id) s.up = stronger(m.llmModel); }
       this.resume();
     }
     s.owner = owner; s.files = own;
@@ -205,6 +210,10 @@ export class VillageStore extends EventEmitter {
     }
     this.changed('plan:update'); return s;
   }
+
+  /** The AI this person works with. A step that failed its check twice may use the next stronger one. */
+  modelOf(who) { const a = this.person(who); return this.state.plan.stories.find((s) => s.owner === who && s.status === 'in_progress' && s.up)?.up || a.pick || a.llmModel; }
+  working() { return this.people().filter((a) => a.id !== this.lead()?.id && this.busy(a.id)); }
 
   /** The person asked for a change after the result: the project is running again, with all its rules. */
   resume() { if (this.state.phase === 'finished') { this.state.phase = 'running'; this.changed('plan:update'); } }
@@ -309,7 +318,7 @@ export class VillageStore extends EventEmitter {
 
   say(who, text, to) {
     const a = this.person(who);
-    if (to && to !== 'user' && this.state.agents[to]) { this.news(a.id, 'say', { text: cut(text, 400), to }); this.changed('agent:handoff', { from: a.id, to, text: cut(text, 120) }); } else { this.chat(a.id, 'agent', text); this.news(a.id, 'say', { text: cut(text, 400) }); this.changed('speak', { agentId: a.id, text: cut(text, 120) }); }
+    if (to && to !== 'user' && this.state.agents[to]) { this.state.talks[`${a.id}|${to}`] = Date.now(); this.news(a.id, 'say', { text: cut(text, 400), to }); this.changed('agent:handoff', { from: a.id, to, text: cut(text, 120) }); } else { this.chat(a.id, 'agent', text); this.news(a.id, 'say', { text: cut(text, 400) }); this.changed('speak', { agentId: a.id, text: cut(text, 120) }); }
   }
 
   // ---------- questions for the person ----------

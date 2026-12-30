@@ -1,6 +1,6 @@
 {
   "name": "company-swarm-plugin",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "type": "module",
   "description": "Company village: write your idea and a small 3D village of AI workers builds it inside Claude Code, on your own Claude plan. No API key.",
