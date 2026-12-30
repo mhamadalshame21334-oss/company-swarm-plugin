@@ -6,8 +6,10 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { riskOf, serviceOf, studyStep } from '../server/village/risk.mjs';
+import { Companies, idOf } from '../server/village/companies.mjs';
 import { openVillage } from '../server/village/server.mjs';
 import { covers } from '../server/village/store.mjs';
+import { floorsOf, linksOf, peopleFor, person, simplePlan, wrongModels } from '../public/village/structure.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -195,6 +197,86 @@ test('memory and state survive a restart', async (t) => {
   const v = await village(t); v.store.remember('Likes green'); v.store.close();
   const again = await openVillage({ root: v.root, port: 0 }); t.after(() => again.close());
   assert.deepEqual(again.store.memory(), ['Likes green']); assert.equal(again.store.state.project.name, 'Tea shop'); assert.equal(again.store.state.connected, false);
+});
+
+const LINE = ['pm', ...peopleFor('software', 'line')].map((x) => person(x, 'balanced'));
+const PICKED = { projectName: 'Tea shop', mission: 'A page', structure: 'line', agents: LINE, departments: floorsOf(LINE), stories: simplePlan(LINE) };
+const STEPS = [{ id: 'S1', title: 'Hard part', owner: 'architect', level: 'hard' }, { id: 'S2', title: 'Pages', owner: 'frontend-dev', level: 'build', after: ['S1'] }, { id: 'S3', title: 'Release', owner: 'release', level: 'easy', after: ['S2'] }];
+
+test('the structure the user picked is kept: same people, same AI, everybody has work', async (t) => {
+  const v = await village(t); v.store.state.phase = 'empty'; v.store.askPlan({ payload: PICKED, extra: {} }); v.store.state.draft.status = 'reading';
+  const people = LINE.map((a) => ({ worker: a.id, model: 'opus' }));
+  assert.throws(() => v.store.propose({ size: 'small', why: '', people: [], steps: [{ ...STEPS[0] }] }), /Give everyone/);
+  assert.throws(() => v.store.propose({ size: 'small', why: '', people, steps: [...STEPS, { id: 'S4', title: 'x', owner: 'designer' }] }), /Not in the list|picked this team/);
+  v.store.propose({ size: 'medium', why: 'ok', people, steps: STEPS });
+  assert.deepEqual(v.store.state.draft.payload.agents.filter((a) => a.enabled).map((a) => a.llmModel), ['opus', 'opus', 'sonnet', 'haiku']);
+});
+
+test('models: opus only does the hardest part, haiku gets no hard work', () => {
+  const model = (id) => ({ a: 'opus', b: 'sonnet', c: 'haiku' }[id]); const step = (id, owner, level = 'build') => ({ id, owner, level });
+  assert.deepEqual(wrongModels([step('1', 'a', 'hard'), step('2', 'b'), step('3', 'c', 'easy')], model), []);
+  assert.match(wrongModels([step('1', 'a', 'hard'), step('2', 'a'), step('3', 'b')], model)[0], /2 of 3 steps use opus/);
+  assert.match(wrongModels([step('1', 'c', 'hard'), step('2', 'b')], model)[0], /works with haiku/); assert.match(wrongModels([step('1', 'a', 'easy'), step('2', 'b'), step('3', 'b')], model)[0], /is easy/);
+  assert.deepEqual(wrongModels([step('1', 'c', 'hard')], model), []); // the user picked only light ones
+});
+
+test('a worker starts with the picked AI, only so many at once, and moves up after two failed checks', async (t) => {
+  const v = await village(t); v.store.start({ ...PICKED, stories: STEPS }, { atOnce: 1 }); v.store.state.phase = 'running'; const go = (who, model) => v.hook('PreToolUse', { tool_name: 'Agent', tool_input: { subagent_type: 'company:worker', model, prompt: `Worker: ${who}\nDo it` } });
+  assert.match((await go('architect', 'haiku')).hookSpecificOutput.permissionDecisionReason, /works with opus/); assert.equal(decision(await go('architect', 'opus')), undefined);
+  assert.match((await go('frontend-dev', 'sonnet')).hookSpecificOutput.permissionDecisionReason, /lets 1 person work/);
+  v.store.state.agents.architect.starting = 0; const { store } = v; await store.step('S2', { status: 'in_progress' });
+  for (let i = 0; i < 2; i += 1) { assert.equal(store.modelOf('frontend-dev'), 'sonnet'); await store.step('S2', { status: 'qa' }); await store.step('S2', { status: 'in_progress' }); }
+  assert.equal(store.modelOf('frontend-dev'), 'opus'); assert.equal(decision(await go('frontend-dev', 'opus')), undefined);
+});
+
+test('before Start only the planner may be started, and it can only read', async (t) => {
+  const v = await village(t); v.store.state.phase = 'empty'; v.store.askPlan({ payload: PICKED, extra: {} }); v.store.state.draft.status = 'reading';
+  assert.equal(decision(await v.hook('PreToolUse', { tool_name: 'Agent', tool_input: { subagent_type: 'company:planner', prompt: 'x' } })), undefined);
+  assert.equal(decision(await v.hook('PreToolUse', { tool_name: 'Agent', tool_input: { subagent_type: 'company:worker', prompt: 'Worker: architect' } })), 'deny');
+  assert.match(read('agents/planner.md'), /^tools: Read, Glob, Grep$/m);
+});
+
+test('cables: only between people who really work together', () => {
+  const agents = Object.fromEntries(LINE.map((a) => [a.id, { ...a, status: a.id === 'release' ? 'working' : 'idle' }])); const now = Date.now();
+  const l = linksOf({ agents, plan: { stories: STEPS.map((s) => ({ ...s, status: s.id === 'S2' ? 'in_progress' : 'backlog' })) }, talks: { 'architect|release': now, 'architect|nobody': now } }, now); const has = (a, b, k) => l.find((x) => x.a === a && x.b === b && x.k === k);
+  assert.equal(has('pm', 'release', 'lead').on, true); assert.equal(has('pm', 'architect', 'lead').on, false); assert.equal(has('architect', 'frontend-dev', 'pass').on, true); assert.equal(has('architect', 'release', 'talk').on, true); assert.equal(l.length, 6);
+});
+
+test('two companies side by side never touch each other', async (t) => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'companies-')); const shared = path.join(base, 'shared'); const roots = ['one', 'two'].map((n) => path.join(base, n)); roots.forEach((r) => fs.mkdirSync(r));
+  const [a, b] = await Promise.all(roots.map((root) => openVillage({ root, shared, port: 0 }))); t.after(() => { a.close(); b.close(); fs.rmSync(base, { recursive: true, force: true }); });
+  a.store.start({ ...PICKED, projectName: 'One' }); b.store.start({ ...PLAN, projectName: 'Two' }); a.store.state.agents.pm.name = 'Changed'; await soon(1200);
+  assert.equal(b.store.state.agents.pm.name, 'Elena'); assert.equal(b.store.state.project.name, 'Two'); assert.ok(!b.store.state.agents.architect);
+  const act = (v, m) => fetch(`http://127.0.0.1:${v.port}/api/do`, { method: 'POST', headers: { 'x-village-key': v.key }, body: JSON.stringify(m) });
+  const list = a.companies.list(); assert.deepEqual(list.map((c) => c.name).sort(), ['One', 'Two']); const two = idOf(roots[1]);
+  assert.equal((await act(b, { rpc: 'pause', agentId: 'pm' })).status === 401, false); assert.equal((await fetch(`http://127.0.0.1:${b.port}/api/do`, { method: 'POST', headers: { 'x-village-key': a.key }, body: '{"rpc":"visit"}' })).status, 401); // the key of one opens no other
+  assert.match((await (await act(a, { rpc: 'visit', id: two })).json()).data.url, new RegExp(`:${b.port}/village/#key=`));
+  await act(a, { rpc: 'forget_company', id: two }); assert.ok(a.companies.one(two), 'an open company stays'); b.close(); await act(a, { rpc: 'forget_company', id: two }); assert.equal(a.companies.one(two), null); assert.ok(fs.existsSync(path.join(roots[1], '.company', 'state.json')));
+  assert.ok(!JSON.stringify(a.card()).includes(base), 'the card for the online page names no folder');
+});
+
+test('a new company: its own folder, a link for Claude Desktop, nothing overwritten', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'new co ')); try {
+    const all = new Companies(path.join(base, 'shared')); const c = all.create('  My: "shop" ', base); assert.equal(c.name, 'My: "shop"'); assert.equal(path.basename(c.root), 'My shop'); assert.ok(fs.statSync(c.root).isDirectory());
+    fs.writeFileSync(path.join(c.root, 'a.txt'), 'mine'); assert.throws(() => all.create('My shop', base), /already/); assert.throws(() => all.create('x', 'relative'), /whole path/); assert.throws(() => all.create('../..', path.join(base, 'no')), /does not exist|name/); assert.throws(() => all.create('...', base), /name/);
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
+test('the tools for a new project and for a window without a project', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'home-')); const p = spawn(process.execPath, [path.join(ROOT, 'mcp/village-mcp.mjs')], { env: { ...process.env, HOME: home, USERPROFILE: home, COMPANY_HOME: path.join(home, 'shared'), CLAUDE_PROJECT_DIR: home, COMPANY_NO_BROWSER: '1' }, stdio: ['pipe', 'pipe', 'inherit'] });
+  try {
+    let got = ''; const wait = new Map(); p.stdout.on('data', (d) => { got += d; const l = got.split('\n'); got = l.pop(); for (const x of l) { const m = JSON.parse(x); wait.get(m.id)?.(JSON.parse(m.result.content[0].text)); } });
+    let n = 0; const call = (name, args = {}) => new Promise((r) => { n += 1; wait.set(n, r); p.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: n, method: 'tools/call', params: { name, arguments: args } })}\n`); });
+    const o = await call('village_open'); assert.match(o.no_project_here, /not in a project/); assert.ok(!fs.existsSync(path.join(home, '.company'))); assert.equal((await call('village_wait')).event, 'quiet');
+    const c = await call('village_new', { name: 'Tea shop' }); assert.ok(fs.existsSync(path.join(home, 'Projects', 'Tea shop'))); const u = new URL(c.open_in_claude_desktop); assert.equal(u.protocol, 'claude:'); assert.equal(u.searchParams.get('q'), '/company:company'); assert.equal(u.searchParams.get('folder'), c.folder);
+    assert.deepEqual((await call('village_open')).other_companies, ['Tea shop']);
+  } finally { p.kill(); await soon(); fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('the page for claude.ai is complete, and holds only the page', async () => {
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pack-')), 'page'); const p = spawn(process.execPath, [path.join(ROOT, 'scripts/pack-online.mjs'), out]); let text = ''; p.stdout.on('data', (d) => { text += d; }); await new Promise((r) => { p.on('close', r); }); const files = JSON.parse(text); const names = new Set(files.map((f) => f.as));
+  assert.ok(files.length < 256); for (const f of files.filter((x) => x.as.endsWith('.js'))) for (const [, to] of fs.readFileSync(f.path, 'utf8').matchAll(/from '(\.[^']+)'/g)) assert.ok(names.has(path.posix.normalize(path.posix.join(path.posix.dirname(f.as), to))), `${f.as} needs ${to}`);
+  fs.rmSync(path.dirname(out), { recursive: true, force: true });
 });
 
 test('the plugin: every file it names exists, and the tools answer', async () => {

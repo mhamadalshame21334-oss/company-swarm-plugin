@@ -22,7 +22,7 @@ test('plugin manifests, cross-platform adapters and SKILL.md (12 MCP tools) are 
 
   const claudePlugin = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin/plugin.json'), 'utf8'));
   assert.equal(claudePlugin.name, 'company');
-  assert.equal(claudePlugin.version, '3.0.0');
+  assert.equal(claudePlugin.version, '3.1.0');
 
   assert.ok(fs.existsSync(path.join(ROOT, '.mcp.json')));
   assert.ok(fs.existsSync(path.join(ROOT, 'CLAUDE.md')));

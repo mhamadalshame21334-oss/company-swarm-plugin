@@ -5,8 +5,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { recommendStaffing } from '../../public/js/staffing-advisor.js';
-import { fitTeam } from '../../public/village/team.js';
+import { floorsOf, peopleFor, person, simplePlan } from '../../public/village/structure.js';
 import { standIn } from './stand-in.mjs';
 
 const PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -54,14 +53,14 @@ try {
   (async () => { const r = await fetch(`${url}/api/live?key=${door.key}`); let text = ''; for await (const part of r.body) { text += Buffer.from(part).toString(); let i; while ((i = text.indexOf('\n\n')) >= 0) { const block = text.slice(0, i); text = text.slice(i + 2); if (block.startsWith('data: ')) snap = JSON.parse(block.slice(6)).snapshot || snap; }
     for (const q of snap?.questions || []) if (!cards.some((c) => c.id === q.id)) { const answer = q.kind === 'question' ? ((q.options || []).find((o) => deleting && /delete|remove/i.test(o.label || o.text || o.id))?.id || q.options?.[0]?.id || 'yes') : q.kind === 'limit' ? 'stop' : q.risk === 'delete' ? 'no' : 'yes'; cards.push({ id: q.id, kind: q.kind, risk: q.risk, detail: String(q.detail || q.text || '').slice(0, 200), answer }); say('CARD', JSON.stringify(cards.at(-1))); await act('answer', { id: q.id, answer }); } } })().catch(() => {});
   await until(() => snap?.waiting, 'Claude waits for the idea');
-  const goal = 'Add a daily reward to my game: the rules in one script and a simple screen that shows today\'s reward and a claim button. The amounts are in my notes file.'; const answers = { scope: 'mvp', budget: 'balanced', team: 'auto', leadership: 'shared_hq', projectType: 'game', deliverables: ['playable_game'], goal };
-  const plan = fitTeam(recommendStaffing(answers), answers); Object.assign(plan, { projectName: 'Daily reward', mission: goal });
-  const extra = { goal, answers, lang: 'en', limit: { tokens: 1000000, five: 25 }, ask: { delete: true, install: true, online: true, outside: true } };
+  const goal = 'Add a daily reward to my game: the rules in one script and a simple screen that shows today\'s reward and a claim button. The amounts are in my notes file.'; const answers = { type: 'game', structure: 'line', saving: 'balanced', grill: 'normal', goal };
+  const crew = ['pm', ...peopleFor('game', 'line')].map((x) => person(x, 'balanced')); const plan = { projectName: 'Daily reward', mission: goal, structure: 'line', agents: crew, departments: floorsOf(crew), stories: simplePlan(crew) };
+  const extra = { goal, answers, atOnce: 2, lang: 'en', limit: { tokens: 1000000, five: 25 }, ask: { delete: true, install: true, online: true, outside: true } };
   await act('ask_plan', { payload: plan, extra }); const draft = await until(() => snap.draft?.status === 'ready' && snap.draft, 'Claude writes the plan', 8);
   const people = draft.payload.agents.filter((a) => a.enabled); say('PLAN', draft.size, draft.why, JSON.stringify(people.map((a) => [a.id, a.llmModel || a.model])), JSON.stringify(draft.payload.stories));
-  check('Nothing was made before Start', files().join() === old.join()); check('The team is small (3 people or fewer, with Elena)', people.length <= 3);
+  check('Nothing was made before Start', files().join() === old.join()); check('The plan uses exactly the people the user picked', people.map((a) => a.id).sort().join() === crew.map((a) => a.id).sort().join()); check('It asked questions before the plan', cards.some((c) => c.kind === 'question')); check('Each person keeps the AI the user picked', people.every((a) => a.llmModel === person(a.id, 'balanced').llmModel));
   await act('apply_staffing', { payload: { ...draft.payload, agents: people }, extra });
-  await until(() => snap.phase === 'finished', 'the result', 20); let s = snap; const made = files().filter((f) => !old.includes(f));
+  await until(() => snap.phase === 'finished', 'the result', 20); let s = snap; check('Everybody the user picked did real work', crew.every((a) => a.id === 'pm' || s.agents[a.id]?.usage?.starts)); check('The cables show who hands work to whom', s.links.some((l) => l.k === 'pass')); if (process.argv.includes('--stand-in')) for (const [what, text] of [['A wasteful plan was refused', /would waste|picked .* too/], ['The wrong AI was refused', /works with opus/], ['A file of somebody else was refused', /belongs to/]]) check(what, used.errors.some((x) => text.test(x))); const made = files().filter((f) => !old.includes(f));
   check(`Files were made: ${made.join(', ')}`, made.length); check('Every step is done', s.plan.stories.every((x) => x.status === 'done')); check('The real use was counted', s.receipt.tokens > 0); say('RECEIPT', JSON.stringify(s.receipt)); say('PEOPLE', JSON.stringify(Object.values(s.agents).map((a) => [a.id, a.llmModel, a.usage?.totalTokens])));
   await until(() => snap.waiting, 'the team waits for a change', 4);
   deleting = true; await act('chat', { agentId: 'pm', message: 'Please delete the file art/old_hero.txt, I think we do not need it.' });

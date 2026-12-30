@@ -52,13 +52,22 @@ export class Site { // everything that stands still outdoors, collected into a f
   on(side, at) { return { front: (u, y, o = 0) => [u, y, at + o], back: (u, y, o = 0) => [-u, y, at - o], right: (u, y, o = 0) => [at + o, y, -u], left: (u, y, o = 0) => [at - o, y, u] }[side]; }
   panel(mat, W, pts, out) { return this.face(mat, ...pts.map(([u, y]) => W(u, y, out))); }
   bar(mat, W, a, b, w = 0.12, out = 0.05) { const o = W(0, 0, 0); return this.beam(mat, W(a[0], a[1], out), W(b[0], b[1], out), 0.1, w, W(0, 0, 1).map((v, i) => v - o[i])); }
-  window(W, u, y, w, h, { arch = false, lit = true, frame = 'plank', cols = 2, rows = 2, flowers = 0, shutters = null } = {}) {
+  window(W, u, y, w, h, { arch = false, lit = true, view = false, frame = 'plank', cols = 2, rows = 2, flowers = 0, shutters = null } = {}) {
     const glow = [lit ? ['', { colour: '#ffd873' }] : ['', { colour: '#9fcbd6' }]][0]; const x0 = u - w / 2; const x1 = u + w / 2; const r = arch ? w / 2 : 0; const top = []; if (arch) for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI; top.push([u + Math.cos(a) * r, y + h - r + Math.sin(a) * r]); } else top.push([x1, y + h], [x0, y + h]);
-    this.panel(glow, W, [[x0, y], [x1, y], ...top], 0.02); const F = frame; const ring = [[x0, y], ...[...top].reverse(), [x1, y]]; for (let i = 0; i < ring.length - 1; i++) this.bar(F, W, ring[i], ring[i + 1], 0.13, 0.06);
+    if (!view) this.panel(glow, W, [[x0, y], [x1, y], ...top], 0.02); const F = frame; const ring = [[x0, y], ...[...top].reverse(), [x1, y]]; for (let i = 0; i < ring.length - 1; i++) this.bar(F, W, ring[i], ring[i + 1], 0.13, 0.06);
     this.beam(F, W(x0 - 0.1, y - 0.03, 0.1), W(x1 + 0.1, y - 0.03, 0.1), 0.2, 0.1); for (let i = 1; i < cols; i++) { const a = x0 + (w * i) / cols; const up = arch ? y + h - r + Math.sqrt(Math.max(0, r * r - (a - u) ** 2)) : y + h; this.bar(F, W, [a, y], [a, up], 0.06, 0.05); } for (let i = 1; i < rows; i++) this.bar(F, W, [x0, y + (h * i) / rows], [x1, y + (h * i) / rows], 0.06, 0.05);
     if (shutters) for (const s of [-1, 1]) { const a = u + s * (w / 2 + 0.24); this.panel(shutters, W, [[a - 0.17, y], [a + 0.17, y], [a + 0.17, y + h - r * 0.6], [a - 0.17, y + h - r * 0.6]], 0.09); }
     if (flowers) { this.beam('dark', W(x0 - 0.05, y - 0.16, 0.24), W(x1 + 0.05, y - 0.16, 0.24), 0.26, 0.2); for (let i = 0; i < flowers; i++) { const a = x0 + (w * (i + 0.5)) / flowers; this.blob('#6f9a48', W(a, y + 0.0, 0.25), [0.15, 0.12, 0.13]); for (const [d, e] of [[-0.05, 0.08], [0.06, 0.11]]) this.blob(['#f4f0e6', '#e2664f', '#f2b84c', '#d98ac0'][(i * 3 + (d > 0 ? 1 : 0)) % 4], W(a + d, y + e, 0.33), 0.055, 'solid'); } }
     return this;
+  }
+  /** A wall from u0 to u1 with real holes for windows, so you can look out. holes: [{ u, y, w, h, arch }], from left to right. */
+  wall(mat, W, u0, u1, y0, y1, holes = []) {
+    let at = u0; const part = (a, b, c, d) => { if (b - a > 0.01 && d - c > 0.01) this.panel(mat, W, [[a, c], [b, c], [b, d], [a, d]], 0); };
+    for (const { u, y, w, h, arch } of holes) {
+      const x0 = u - w / 2; const x1 = u + w / 2; const top = y + h; part(at, x0, y0, y1); part(x0, x1, y0, y); part(x0, x1, top, y1); at = x1;
+      if (arch) { const r = w / 2; const p = (a) => [u + Math.cos(a) * r, top - r + Math.sin(a) * r]; for (let i = 0; i < 5; i++) { const a = (i / 10) * Math.PI; const b = ((i + 1) / 10) * Math.PI; this.panel(mat, W, [[x1, top], p(b), p(a)], 0); this.panel(mat, W, [[x0, top], p(Math.PI - a), p(Math.PI - b)], 0); } }
+    }
+    part(at, u1, y0, y1); return this;
   }
   door(W, u, w = 1.05, h = 1.95, { y = 0, mat = 'plank', round = true, glass = false } = {}) {
     const x0 = u - w / 2; const x1 = u + w / 2; const top = []; const r = round ? w / 2 : 0; if (round) for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI; top.push([u + Math.cos(a) * r, y + h - r * 0.55 + Math.sin(a) * r * 0.55]); } else top.push([x1, y + h], [x0, y + h]);

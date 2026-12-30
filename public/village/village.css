@@ -69,7 +69,7 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px 3px; font: 600 14
 #places button { position: relative; display: flex; align-items: center; width: 62px; height: 50px; border: 2px solid var(--ink); border-radius: 6px; background: var(--walnut); box-shadow: 0 3px 0 rgb(30 20 14 / .55); }
 #places img { width: 58px; height: 46px; object-fit: cover; border-radius: 4px; flex: none; }
 #places .on { outline: 3px solid var(--gold); }
-#places span { position: absolute; inset-inline-start: 100%; margin-inline-start: 8px; padding: 5px 9px; background: var(--walnut); color: var(--paper); border: 2px solid var(--ink); border-radius: 5px; font-size: 14px; white-space: nowrap; opacity: 0; pointer-events: none; }
+#places span:not(.tile) { position: absolute; inset-inline-start: 100%; margin-inline-start: 8px; padding: 5px 9px; background: var(--walnut); color: var(--paper); border: 2px solid var(--ink); border-radius: 5px; font-size: 14px; white-space: nowrap; opacity: 0; pointer-events: none; }
 #places button:hover span, #places button:focus-visible span, #places .on span { opacity: 1; }
 #places em { position: absolute; inset-block-end: -5px; inset-inline-end: -5px; min-width: 20px; padding: 0 4px; font: 600 12px/18px var(--text); text-align: center; color: var(--ink); background: var(--paper); border: 1px solid var(--ink); border-radius: 4px; }
 
@@ -232,7 +232,7 @@ a.btn { text-decoration: none; color: inherit; } a { color: var(--walnut); }
   #top { inset: 10px 10px auto; gap: 8px; } .sign { width: auto; flex: 1; min-width: 0; max-width: 190px; padding: 7px 10px 8px; } .sign h1 { font-size: 21px; } .sign p { font-size: 12px; }
   .tools { gap: 6px; } .tool { min-height: 44px; min-width: 44px; padding: 0 10px; } .tool span { display: none; } .tool .short { display: inline; } .tools { flex-wrap: nowrap; }
   #places { top: 118px; inset-inline: 10px 0; display: flex; overflow-x: auto; scrollbar-width: none; padding: 4px 4px 9px; }
-  #places button { flex: none; width: 56px; height: 46px; } #places img { width: 52px; height: 42px; } #places span { display: none; }
+  #places button { flex: none; width: 56px; height: 46px; } #places img { width: 52px; height: 42px; } #places span:not(.tile) { display: none; }
   #dock { inset-block-end: max(8px, env(safe-area-inset-bottom)); justify-content: flex-start; } #dock button { width: 66px; font-size: 12px; } #dock img { width: 38px; height: 38px; }
   #panel, #panel.wide { inset: 74px 6px 6px; width: auto; } #panel.side { top: 42%; }
   .busy #dock, .side #places { display: none; }
@@ -252,3 +252,21 @@ ul.plain { padding-inline-start: 20px; margin-bottom: 10px; font-size: 14px; } u
 .round { background: #fffaf0; border: 2px solid var(--line); border-radius: 7px; padding: 11px; font-size: 14px; } .round h4 { font: 400 21px/1.2 var(--head); margin-bottom: 6px; } .round .btn { margin-top: 9px; } .rounds { margin-bottom: 10px; }
 .asks.one { grid-template-columns: 1fr !important; } #panel .tip + .board { margin-top: 10px; }
 [dir="rtl"] .sign h1 { text-align: right; }
+
+/* companies, floors, the start and the cables */
+.tile { display: grid; place-items: center; flex: none; width: 34px; height: 34px; background: var(--c); color: #fff; border: 2px solid var(--ink); border-radius: 5px; font: 600 16px/1 var(--text); } #places .tile { width: 58px; height: 46px; border: 0; border-radius: 4px; font-size: 21px; }
+#places .ask { outline: 3px solid var(--brick); } .tag.door.shut b { background: #6b625a; } .tag.door.wire b { font-size: 12px; padding: 4px 6px; background: var(--ink); } .tag:disabled { opacity: 1; }
+.house.co { grid-template-columns: 92px 1fr; align-items: center; } .house p { flex-wrap: wrap; } .house em { position: static; display: inline-block; border: 0; padding: 4px 6px; } .house .state { background: #dbe5c3; } .house .state.blocked { background: #f0c4b4; } .house .state.backlog { background: var(--paper2); }
+.tower { width: 84px; max-height: 128px; } .co.shut .tower { filter: saturate(.45); } .path { overflow-wrap: anywhere; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; } a.btn.go { color: #fff; }
+.house.lift { grid-template-columns: 44px 1fr auto; align-items: center; } .house.lift .tile { width: 44px; height: 44px; } .house.lift p { margin: 0; } .house.lift .stack { margin: 5px 0 0; } .stack .face { flex: none; }
+.options.shapes button { display: grid; grid-template-columns: 74px 1fr; column-gap: 12px; align-items: center; } .shape { width: 70px; grid-row: 1 / 3; } .shapes b { align-self: end; } .shapes small { align-self: start; } .options em.state { font-weight: 500; }
+.pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 12px; } .pills.four { grid-template-columns: 1fr 1fr; } .pills button { padding: 9px 10px; background: #fffaf0; border: 2px solid var(--line); border-radius: 7px; } .pills b { font-weight: 600; } .pills [aria-pressed=true] { border-color: var(--moss); background: #e6ecd3; box-shadow: inset 0 0 0 1px var(--moss); }
+.seat { display: flex; align-items: center; gap: 9px; padding: 6px 0; border-bottom: 1px solid var(--line); } .seat span { flex: 1; min-width: 0; } .seat b { font-weight: 600; } .seat select { width: 142px; min-height: 40px; margin: 0; padding: 4px 6px; font-size: 14px; }
+.crew section > header { display: flex; align-items: center; } .todo .by { display: flex; align-items: center; gap: 6px; flex: none; width: 104px; } .todo .by .face { width: 34px; height: 34px; } .todo .by small { font-size: 12px; line-height: 1.25; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; margin-bottom: 8px; } .legend i { display: inline-block; width: 26px; height: 6px; border-radius: 3px; margin-inline-end: 7px; vertical-align: middle; }
+.wires { display: block; width: 100%; max-width: 900px; margin: 0 auto 12px; font: 500 14px var(--text); direction: ltr; } .wires text { fill: var(--ink); } .wires .md { font-size: 12px; font-weight: 400; fill: var(--soft); } .wires .fl { font-size: 12px; font-weight: 400; } .node { cursor: pointer; } .wires .fl, .wires .fl + text { direction: inherit; } [dir=rtl] .wires .fl, [dir=rtl] .wires .fl + text { text-anchor: end; }
+.wire { fill: none; stroke-width: 3; opacity: .45; } .wire.on { opacity: 1; stroke-width: 4; stroke-dasharray: 12 7; animation: flow .9s linear infinite; } @keyframes flow { to { stroke-dashoffset: -19; } }
+.lamp { display: inline-block; width: 11px; height: 11px; margin-inline-end: 8px; border-radius: 50%; background: var(--c); opacity: .4; } .lamp.on { opacity: 1; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent); } ul.rules { list-style: none; padding: 0; }
+@media (max-width: 759px) { .pills { grid-template-columns: 1fr; } .pills.four { grid-template-columns: 1fr 1fr; } .house.co { grid-template-columns: 74px 1fr; } .house.lift { grid-template-columns: 44px 1fr; } .house.lift p { grid-column: 1 / 3; } .tower { width: 70px; } #places .tile { width: 52px; height: 42px; } .todo .by { width: 76px; } .todo .by .face { display: none; } .seat select { width: 118px; } }
+ul.cords { list-style: none; padding: 0; }
+.acts + .steps { margin-top: 18px; }
