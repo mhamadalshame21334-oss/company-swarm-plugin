@@ -1,7 +1,7 @@
 {
   "name": "company",
   "version": "3.1.0",
-  "description": "A cozy 3D village where a team of AI workers builds your idea, on your own Claude plan. No API key.",
+  "description": "Every project is its own company building: pick the structure, the people and their AI, answer the questions, and watch them work. On your own Claude plan, no API key.",
   "author": {
     "name": "mhamadalshame21334-oss",
     "url": "https://github.com/mhamadalshame21334-oss"
@@ -9,5 +9,5 @@
   "homepage": "https://mhamadalshame21334-oss.github.io/company-swarm-plugin/",
   "repository": "https://github.com/mhamadalshame21334-oss/company-swarm-plugin",
   "license": "MIT",
-  "displayName": "Company Village"
+  "displayName": "Company"
 }

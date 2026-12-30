@@ -3,7 +3,7 @@
   "version": "3.1.0",
   "private": true,
   "type": "module",
-  "description": "Company village: write your idea and a small 3D village of AI workers builds it inside Claude Code, on your own Claude plan. No API key.",
+  "description": "Every project is its own company building: pick the structure, the people and their AI, answer the questions, and watch them work. On your own Claude plan, no API key.",
   "license": "MIT",
   "engines": {
     "node": ">=20.0.0"
